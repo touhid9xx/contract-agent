@@ -210,11 +210,13 @@ interface Site {
  * all, printing `no table undefined`. That was `D10-66`, and the comment is here
  * because spreading the site is the thing that will be written again.
  */
-function pair(files: {
-  path: string;
-  tables: Map<string, Table>;
-  sites: { namespace: string; table: string }[];
-}[]): Site[] {
+function pair(
+  files: {
+    path: string;
+    tables: Map<string, Table>;
+    sites: { namespace: string; table: string }[];
+  }[],
+): Site[] {
   return files.flatMap((file) =>
     file.sites.map((site) => ({
       path: file.path,
@@ -343,7 +345,9 @@ describe("the wire values the table-less sites interpolate", () => {
       const frontend = [...union].sort().join(", ");
       const server = [...members].sort().join(", ");
       if (frontend !== server) {
-        problems.push(`${prefix}: ${enumName} is [${frontend}] in api.ts, [${server}] on the server`);
+        problems.push(
+          `${prefix}: ${enumName} is [${frontend}] in api.ts, [${server}] on the server`,
+        );
       }
       for (const member of members) {
         const key = `${prefix}.${member}`;

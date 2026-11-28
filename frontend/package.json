@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start --port 3100",
     "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "smoke:browser": "node e2e/browser-smoke.mjs"

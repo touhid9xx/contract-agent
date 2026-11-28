@@ -292,7 +292,9 @@ describe("who may see what", () => {
 
     // Both actions send or spend on the customer's behalf, so a read-only role gets
     // neither — not a disabled one, which would invite the click anyway.
-    expect(within(card(waiting)).queryByRole("button", { name: EN.notifications.sendNow })).toBeNull();
+    expect(
+      within(card(waiting)).queryByRole("button", { name: EN.notifications.sendNow }),
+    ).toBeNull();
     expect(
       within(card(parked)).queryByRole("button", { name: EN.notifications.retryAction }),
     ).toBeNull();
@@ -486,7 +488,9 @@ describe("sending asks first; requeueing does not", () => {
 
     await screen.findByText(titleOf(landed));
 
-    expect(within(card(waiting)).getByRole("button", { name: EN.notifications.sendNow })).toBeDefined();
+    expect(
+      within(card(waiting)).getByRole("button", { name: EN.notifications.sendNow }),
+    ).toBeDefined();
     expect(
       within(card(waiting)).queryByRole("button", { name: EN.notifications.retryAction }),
     ).toBeNull();
@@ -496,7 +500,9 @@ describe("sending asks first; requeueing does not", () => {
     ).toBeDefined();
     // Sending a `failed` row again is not the retry path — the budget is spent and
     // the policy refuses it, so the button is not offered.
-    expect(within(card(parked)).queryByRole("button", { name: EN.notifications.sendNow })).toBeNull();
+    expect(
+      within(card(parked)).queryByRole("button", { name: EN.notifications.sendNow }),
+    ).toBeNull();
 
     // The system having worked leaves nothing to do on the row at all.
     for (const label of [EN.notifications.sendNow, EN.notifications.retryAction]) {
@@ -547,7 +553,9 @@ describe("sending asks first; requeueing does not", () => {
     const parked = row({ id: 42, status: "failed", attempts: 3, last_error: "relay refused" });
     setSession(sessionFor("operator"));
     readAnswers(listing([parked]));
-    vi.mocked(notifications.retry).mockResolvedValue(row({ id: 42, status: "pending", attempts: 0 }));
+    vi.mocked(notifications.retry).mockResolvedValue(
+      row({ id: 42, status: "pending", attempts: 0 }),
+    );
     renderScreen();
 
     fireEvent.click(await screen.findByRole("button", { name: EN.notifications.retryAction }));
@@ -575,7 +583,9 @@ describe("what a dispatch attempt reports", () => {
     renderScreen();
 
     fireEvent.click(await screen.findByRole("button", { name: EN.notifications.sendNow }));
-    fireEvent.click(within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }));
+    fireEvent.click(
+      within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }),
+    );
 
     expect(await statusText()).toBe(EN.notifications.sendSucceeded);
     await waitFor(() => {
@@ -596,7 +606,9 @@ describe("what a dispatch attempt reports", () => {
     renderScreen();
 
     fireEvent.click(await screen.findByRole("button", { name: EN.notifications.sendNow }));
-    fireEvent.click(within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }));
+    fireEvent.click(
+      within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }),
+    );
 
     const said = await statusText();
     expect(said).not.toBe(EN.notifications.sendSucceeded);
@@ -614,7 +626,9 @@ describe("what a dispatch attempt reports", () => {
     renderScreen();
 
     fireEvent.click(await screen.findByRole("button", { name: EN.notifications.sendNow }));
-    fireEvent.click(within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }));
+    fireEvent.click(
+      within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }),
+    );
 
     // `sent: false` is not an error envelope — a transport failure is a *recorded
     // attempt* — so the row's own words are what the operator needs.
@@ -633,7 +647,9 @@ describe("what a dispatch attempt reports", () => {
     renderScreen();
 
     fireEvent.click(await screen.findByRole("button", { name: EN.notifications.sendNow }));
-    fireEvent.click(within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }));
+    fireEvent.click(
+      within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }),
+    );
 
     expect(await statusText()).toBe(EN.notifications.failed);
   });
@@ -652,7 +668,9 @@ describe("refusals", () => {
 
     await screen.findByText(titleOf(second));
     fireEvent.click(within(card(first)).getByRole("button", { name: EN.notifications.sendNow }));
-    fireEvent.click(within(card(first)).getByRole("button", { name: EN.notifications.confirmSend }));
+    fireEvent.click(
+      within(card(first)).getByRole("button", { name: EN.notifications.confirmSend }),
+    );
 
     await waitFor(() => {
       expect(within(card(first)).getByRole("alert").textContent).toBe(
@@ -679,7 +697,9 @@ describe("refusals", () => {
     renderScreen();
 
     fireEvent.click(await screen.findByRole("button", { name: EN.notifications.sendNow }));
-    fireEvent.click(within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }));
+    fireEvent.click(
+      within(card(waiting)).getByRole("button", { name: EN.notifications.confirmSend }),
+    );
 
     await waitFor(() => {
       expect(within(card(waiting)).getByRole("alert").textContent).toBe(EN.notifications.failed);

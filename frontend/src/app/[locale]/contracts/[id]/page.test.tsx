@@ -623,7 +623,9 @@ describe("the facts", () => {
     renderScreen();
 
     expect(await screen.findByText(EN.contracts.contactNoChannels)).toBeDefined();
-    expect(screen.queryByText(say(EN.contracts.contactPermitted, { channels: "email" }))).toBeNull();
+    expect(
+      screen.queryByText(say(EN.contracts.contactPermitted, { channels: "email" })),
+    ).toBeNull();
   });
 
   it("distinguishes an opt-out from having consented to nothing", async () => {
@@ -703,7 +705,9 @@ describe("the extracted fields", () => {
   });
 
   it("says a field clears the pipeline when the model says it does", async () => {
-    vi.mocked(contracts.fields).mockResolvedValue(fieldPage([field({ blocks_pipeline: false })], 0));
+    vi.mocked(contracts.fields).mockResolvedValue(
+      fieldPage([field({ blocks_pipeline: false })], 0),
+    );
     signedIn();
     renderScreen();
 
@@ -964,9 +968,7 @@ describe("refusals", () => {
     expect(await card.findByText(EN.contracts.failed)).toBeDefined();
     // The row and the other reads are unaffected.
     expect(screen.getByText(say(EN.contracts.contractLabel, { id: 7 }))).toBeDefined();
-    expect(
-      screen.getByText(say(EN.contracts.detailDecisionsCount, { count: 0 })),
-    ).toBeDefined();
+    expect(screen.getByText(say(EN.contracts.detailDecisionsCount, { count: 0 }))).toBeDefined();
   });
 });
 

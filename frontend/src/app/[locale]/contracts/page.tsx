@@ -468,7 +468,9 @@ export default function ContractsPage() {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <FieldLabel htmlFor="ingest-start">{t("contracts.ingestStartLabel")}</FieldLabel>
+                    <FieldLabel htmlFor="ingest-start">
+                      {t("contracts.ingestStartLabel")}
+                    </FieldLabel>
                     <Input
                       id="ingest-start"
                       type="date"
@@ -752,9 +754,7 @@ function Board({ items, complete, dateFormat }: BoardProps) {
             >
               <div className="flex items-baseline justify-between gap-2 border-b border-border px-2 py-1.5">
                 <h2 className="text-xs font-medium">{t(`contracts.${STATUS_KEYS[column]}`)}</h2>
-                {complete && (
-                  <span className="text-xs text-muted-foreground">{rows.length}</span>
-                )}
+                {complete && <span className="text-xs text-muted-foreground">{rows.length}</span>}
               </div>
               <div className="flex-1 space-y-2 p-2">
                 {rows.length === 0 ? (
@@ -763,12 +763,7 @@ function Board({ items, complete, dateFormat }: BoardProps) {
                   </p>
                 ) : (
                   rows.map((item) => (
-                    <BoardTicket
-                      key={item.id}
-                      row={item}
-                      locale={locale}
-                      dateFormat={dateFormat}
-                    />
+                    <BoardTicket key={item.id} row={item} locale={locale} dateFormat={dateFormat} />
                   ))
                 )}
               </div>
@@ -824,7 +819,13 @@ interface ContractCardProps {
  * contactable, does it have a document, where in its life is it — and nothing
  * about who it belongs to, because no name is stored here to show.
  */
-function ContractCard({ row, dateFormat, instantFormat, consent, onConsentSave }: ContractCardProps) {
+function ContractCard({
+  row,
+  dateFormat,
+  instantFormat,
+  consent,
+  onConsentSave,
+}: ContractCardProps) {
   const t = useTranslations();
   const locale = useLocale();
 

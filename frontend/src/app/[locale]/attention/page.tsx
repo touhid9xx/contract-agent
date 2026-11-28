@@ -143,9 +143,7 @@ export default function AttentionPage() {
               <CardTitle>{t("attention.failedHeading")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-2xl font-semibold tabular-nums">
-                {board.notifications_failed}
-              </p>
+              <p className="text-2xl font-semibold tabular-nums">{board.notifications_failed}</p>
               <p className="text-sm text-muted-foreground">{t("attention.failedBody")}</p>
               <Link href={`/${locale}/notifications`}>
                 <Button size="sm" variant="secondary">
@@ -163,9 +161,7 @@ export default function AttentionPage() {
               <p className="text-2xl font-semibold tabular-nums">
                 {board.notifications_suppressed}
               </p>
-              <p className="text-sm text-muted-foreground">
-                {t("attention.suppressedBody")}
-              </p>
+              <p className="text-sm text-muted-foreground">{t("attention.suppressedBody")}</p>
               <Link href={`/${locale}/notifications`}>
                 <Button size="sm" variant="secondary">
                   {t("attention.suppressedAction")}
@@ -179,12 +175,8 @@ export default function AttentionPage() {
               <CardTitle>{t("attention.escalationsHeading")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-2xl font-semibold tabular-nums">
-                {board.escalations_overdue}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {t("attention.escalationsBody")}
-              </p>
+              <p className="text-2xl font-semibold tabular-nums">{board.escalations_overdue}</p>
+              <p className="text-sm text-muted-foreground">{t("attention.escalationsBody")}</p>
               {/*
                 The unresolved queue, and no query parameter to get there: a resolved
                 row is not late, it is somebody's answer, so the count above and the
@@ -203,9 +195,7 @@ export default function AttentionPage() {
               <CardTitle>{t("attention.unsealedHeading")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-2xl font-semibold tabular-nums">
-                {board.unsealed_field_values}
-              </p>
+              <p className="text-2xl font-semibold tabular-nums">{board.unsealed_field_values}</p>
               <p className="text-sm text-muted-foreground">{t("attention.unsealedBody")}</p>
 
               {/*
@@ -255,10 +245,7 @@ export default function AttentionPage() {
         learn which screens exist, and it shows this link itself.
       */}
       <div>
-        <Link
-          className="text-primary underline-offset-4 hover:underline"
-          href={`/${locale}`}
-        >
+        <Link className="text-primary underline-offset-4 hover:underline" href={`/${locale}`}>
           {t("attention.backToHome")}
         </Link>
       </div>

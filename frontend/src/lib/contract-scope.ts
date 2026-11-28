@@ -31,9 +31,7 @@ export const RESOLVED_PARAM = "resolved";
  * filter, only louder.
  */
 export type ContractScope =
-  | { kind: "none" }
-  | { kind: "contract"; id: number }
-  | { kind: "invalid"; raw: string };
+  { kind: "none" } | { kind: "contract"; id: number } | { kind: "invalid"; raw: string };
 
 /** The part of a `URLSearchParams` this module needs, so it is callable from a test. */
 type ReadableParams = { get(name: string): string | null };

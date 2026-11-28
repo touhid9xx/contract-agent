@@ -909,9 +909,7 @@ function TimelineCard({
    * slot it was booked into, which is a day rather than a moment — `slot` keeps it
    * as the server wrote it.
    */
-  function reminderWhen(
-    reminder: NotificationRow,
-  ): Pick<TimelineEntry, "at" | "day" | "clock"> {
+  function reminderWhen(reminder: NotificationRow): Pick<TimelineEntry, "at" | "day" | "clock"> {
     if (reminder.sent_at !== null) return instant(reminder.sent_at);
     if (reminder.scheduled_at !== null) return instant(reminder.scheduled_at);
     return slot(reminder.scheduled_date);

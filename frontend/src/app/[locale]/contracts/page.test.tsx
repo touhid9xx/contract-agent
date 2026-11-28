@@ -697,9 +697,9 @@ describe("adding a contract", () => {
     const end = screen.getByLabelText(EN.contracts.ingestEndLabel) as HTMLInputElement;
     expect(ref.value).toBe("");
     expect(end.value).toBe("");
-    expect((screen.getByLabelText(EN.contracts.ingestTimezoneLabel) as HTMLInputElement).value).toBe(
-      "UTC",
-    );
+    expect(
+      (screen.getByLabelText(EN.contracts.ingestTimezoneLabel) as HTMLInputElement).value,
+    ).toBe("UTC");
     expect(addButton().hasAttribute("disabled")).toBe(true);
 
     // Every status filter is its own cache entry, so the whole prefix is reloaded
@@ -775,7 +775,9 @@ describe("consent", () => {
     // Switching one flag on is the whole interaction: the other three travel as they
     // stand, because `PUT` replaces the state and a body carrying one flag cannot
     // express a withdrawal.
-    fireEvent.click(within(card(entry)).getByRole("button", { name: EN.contracts.consentEmailLabel }));
+    fireEvent.click(
+      within(card(entry)).getByRole("button", { name: EN.contracts.consentEmailLabel }),
+    );
     fireEvent.click(within(card(entry)).getByRole("button", { name: EN.contracts.consentAction }));
 
     await waitFor(() => {
@@ -803,7 +805,9 @@ describe("consent", () => {
     renderScreen();
 
     await screen.findByText(titleOf(entry));
-    fireEvent.click(within(card(entry)).getByRole("button", { name: EN.contracts.consentEmailLabel }));
+    fireEvent.click(
+      within(card(entry)).getByRole("button", { name: EN.contracts.consentEmailLabel }),
+    );
     fireEvent.click(within(card(entry)).getByRole("button", { name: EN.contracts.consentAction }));
 
     await waitFor(() => {
@@ -843,7 +847,9 @@ describe("consent", () => {
 
     // The sentence describes a request. Leaving it beside a draft that has moved
     // would caption a state that no longer exists with the result of an earlier one.
-    fireEvent.click(within(card(entry)).getByRole("button", { name: EN.contracts.consentSmsLabel }));
+    fireEvent.click(
+      within(card(entry)).getByRole("button", { name: EN.contracts.consentSmsLabel }),
+    );
     expect(statusTexts()).toStrictEqual([]);
   });
 
@@ -860,9 +866,7 @@ describe("consent", () => {
     fireEvent.click(within(card(entry)).getByRole("button", { name: EN.contracts.consentAction }));
 
     await waitFor(() => {
-      expect(within(card(entry)).getByRole("alert").textContent).toBe(
-        EN.contracts.consentConflict,
-      );
+      expect(within(card(entry)).getByRole("alert").textContent).toBe(EN.contracts.consentConflict);
     });
     // Showing the old flags beside "try again" would invite a re-submission of a
     // picture that is already out of date, so the row is reloaded first.
@@ -895,9 +899,7 @@ describe("consent", () => {
     );
     fireEvent.click(within(card(entry)).getByRole("button", { name: EN.contracts.consentAction }));
     await waitFor(() => {
-      expect(within(card(entry)).getByRole("alert").textContent).toBe(
-        EN.contracts.consentNotFound,
-      );
+      expect(within(card(entry)).getByRole("alert").textContent).toBe(EN.contracts.consentNotFound);
     });
     // Neither a 403 nor a 404 moved the row, so neither reloads.
     expect(readMock).toHaveBeenCalledTimes(1);
@@ -908,9 +910,7 @@ describe("consent", () => {
     const second = row({ id: 9, customer_ref: "ACME-2" });
     setSession(sessionFor("operator"));
     readAnswers(page([first, second]));
-    vi.mocked(contracts.updateConsent).mockRejectedValue(
-      new ApiError(403, "FORBIDDEN", "Nope."),
-    );
+    vi.mocked(contracts.updateConsent).mockRejectedValue(new ApiError(403, "FORBIDDEN", "Nope."));
     renderScreen();
 
     await screen.findByText(titleOf(second));
@@ -935,7 +935,12 @@ describe("what a card states", () => {
       consent_sms: true,
       consent_channels: ["email", "sms"],
     });
-    const optedOut = row({ id: 9, customer_ref: "ACME-2", may_contact: false, do_not_contact: true });
+    const optedOut = row({
+      id: 9,
+      customer_ref: "ACME-2",
+      may_contact: false,
+      do_not_contact: true,
+    });
     const silent = row({ id: 11, customer_ref: "ACME-3", may_contact: false });
     setSession(sessionFor("viewer"));
     readAnswers(page([permitted, optedOut, silent]));
@@ -956,7 +961,12 @@ describe("what a card states", () => {
 
   it("shows the term it has, and says so when it has none", async () => {
     const bare = row({ id: 7 });
-    const bounded = row({ id: 9, customer_ref: "ACME-2", start_date: "2026-01-02", end_date: "2027-01-02" });
+    const bounded = row({
+      id: 9,
+      customer_ref: "ACME-2",
+      start_date: "2026-01-02",
+      end_date: "2027-01-02",
+    });
     setSession(sessionFor("viewer"));
     readAnswers(page([bare, bounded]));
     renderScreen();
@@ -966,9 +976,7 @@ describe("what a card states", () => {
     // Calendar dates are formatted in UTC on purpose: `2026-01-02` is a day, not an
     // instant, and formatting it in the reader's zone could render 1 January.
     expect(
-      within(card(bounded)).getByText(
-        `${dateText("2026-01-02")} – ${dateText("2027-01-02")}`,
-      ),
+      within(card(bounded)).getByText(`${dateText("2026-01-02")} – ${dateText("2027-01-02")}`),
     ).toBeDefined();
   });
 

@@ -243,7 +243,12 @@ describe("who may see what", () => {
     expect(await screen.findByText(titleOf(item()))).toBeDefined();
     expect(screen.getByText(EN.review.viewerNote)).toBeDefined();
 
-    for (const label of [EN.review.accept, EN.review.reject, EN.review.unreadable, EN.review.edit]) {
+    for (const label of [
+      EN.review.accept,
+      EN.review.reject,
+      EN.review.unreadable,
+      EN.review.edit,
+    ]) {
       expect(screen.queryByRole("button", { name: label })).toBeNull();
     }
     // Reveal is disabled rather than absent — and it is the `canDecide` gate that
@@ -466,7 +471,9 @@ describe("the queue itself", () => {
     const row = card(titleOf(item()));
 
     expect(
-      within(row).getByText(say(EN.review.confidenceValue, { confidence: "0.42", threshold: "0.80" })),
+      within(row).getByText(
+        say(EN.review.confidenceValue, { confidence: "0.42", threshold: "0.80" }),
+      ),
     ).toBeDefined();
     expect(within(row).getByText(say(EN.review.ageValue, { minutes: 95 }))).toBeDefined();
     expect(within(row).getByText(say(EN.review.sourcePageOnly, { page: 2 }))).toBeDefined();
@@ -529,10 +536,7 @@ describe("the queue itself", () => {
     const first = item({ field_id: 11, field_name: "email" });
     const second = item({ field_id: 12, field_name: "phone" });
     setSession(sessionFor("operator"));
-    queueAnswers(
-      page([first], { next_cursor: "cursor-1" }),
-      page([second], { next_cursor: null }),
-    );
+    queueAnswers(page([first], { next_cursor: "cursor-1" }), page([second], { next_cursor: null }));
     renderQueue();
 
     fireEvent.click(await screen.findByRole("button", { name: EN.review.loadMore }));

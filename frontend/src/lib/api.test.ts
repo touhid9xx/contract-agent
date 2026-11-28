@@ -24,7 +24,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, attention, auth, contracts, escalations, notifications, review } from "@/lib/api";
+import {
+  ApiError,
+  attention,
+  auth,
+  contracts,
+  escalations,
+  notifications,
+  review,
+} from "@/lib/api";
 
 /** The one seam replaced: no test here talks to a network. */
 const fetchMock = vi.fn<typeof fetch>();
@@ -268,7 +276,9 @@ describe("a call the server refuses", () => {
     // nothing and call it a contract with no fields.
     fetchMock.mockResolvedValue(new Response("<html>maintenance</html>", { status: 200 }));
 
-    const error = (await contracts.get("access-1", 12).catch((cause: unknown) => cause)) as ApiError;
+    const error = (await contracts
+      .get("access-1", 12)
+      .catch((cause: unknown) => cause)) as ApiError;
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(200);
@@ -280,11 +290,13 @@ describe("a call that never reached a server", () => {
   it("answers status 0, which is how 'down' stays distinct from 'wrong password'", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
-    const error = (await auth.login({
-      tenant: "acme",
-      email: "a@b.test",
-      password: "secret",
-    }).catch((cause: unknown) => cause)) as ApiError;
+    const error = (await auth
+      .login({
+        tenant: "acme",
+        email: "a@b.test",
+        password: "secret",
+      })
+      .catch((cause: unknown) => cause)) as ApiError;
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(0);

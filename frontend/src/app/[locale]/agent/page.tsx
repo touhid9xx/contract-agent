@@ -166,7 +166,12 @@ function AgentScreen() {
   });
 
   const override = useMutation({
-    mutationFn: (input: { contractId: number; channel: ContactChannel; version: number; reason: string }) =>
+    mutationFn: (input: {
+      contractId: number;
+      channel: ContactChannel;
+      version: number;
+      reason: string;
+    }) =>
       authorized((accessToken) =>
         agent.override(accessToken, input.contractId, {
           channel: input.channel,
@@ -314,7 +319,12 @@ function AgentScreen() {
               {t("agent.filterApply")}
             </Button>
             {(scopeId !== undefined || scopeIsInvalid) && (
-              <Button size="sm" type="button" variant="ghost" onClick={() => scopeToAddress(undefined)}>
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                onClick={() => scopeToAddress(undefined)}
+              >
                 {t("agent.filterClear")}
               </Button>
             )}
@@ -439,9 +449,7 @@ function AgentScreen() {
                 // The cause, not its wording: the card needs the `ApiError` itself
                 // to print the id that ties this refusal to a server log line.
                 error={
-                  failure === null ? null : (
-                    <ErrorNote cause={failure} describe={describeFailure} />
-                  )
+                  failure === null ? null : <ErrorNote cause={failure} describe={describeFailure} />
                 }
                 onRerun={() => {
                   rerun.mutate({ contractId: row.contract_id });
@@ -658,7 +666,9 @@ function DecisionCard({
 
         {canDecide && isLatest && flagging && (
           <div className="space-y-1.5">
-            <FieldLabel htmlFor={`agent-flag-reason-${row.id}`}>{t("agent.reasonLabel")}</FieldLabel>
+            <FieldLabel htmlFor={`agent-flag-reason-${row.id}`}>
+              {t("agent.reasonLabel")}
+            </FieldLabel>
             <Input
               id={`agent-flag-reason-${row.id}`}
               name={`agent-flag-reason-${row.id}`}

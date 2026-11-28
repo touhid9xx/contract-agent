@@ -827,9 +827,9 @@ describe("the locale and the way back", () => {
 
     await screen.findByText(account().email);
 
-    expect(
-      screen.getByRole("link", { name: BN.users.backToHome }).getAttribute("href"),
-    ).toBe("/bn");
+    expect(screen.getByRole("link", { name: BN.users.backToHome }).getAttribute("href")).toBe(
+      "/bn",
+    );
     expect(screen.getByText(BN.users.title)).toBeTruthy();
   });
 

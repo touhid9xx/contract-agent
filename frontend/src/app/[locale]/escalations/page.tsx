@@ -13,12 +13,7 @@ import { ErrorNote } from "@/components/ui/error-note";
 import { FieldLabel, Input } from "@/components/ui/input";
 import { TraceId } from "@/components/ui/trace-id";
 import { ApiError, escalations } from "@/lib/api";
-import type {
-  ContactChannel,
-  Escalation,
-  EscalationStatus,
-  EscalationUpdate,
-} from "@/lib/api";
+import type { ContactChannel, Escalation, EscalationStatus, EscalationUpdate } from "@/lib/api";
 import {
   contractIdFromInput,
   inputNamesAContract,
@@ -355,9 +350,7 @@ function EscalationsScreen() {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  router.replace(
-                    withResolved(withContractScope(basePath, scopeId), !showResolved),
-                  );
+                  router.replace(withResolved(withContractScope(basePath, scopeId), !showResolved));
                 }}
               >
                 {showResolved ? t("escalations.hideResolved") : t("escalations.showResolved")}

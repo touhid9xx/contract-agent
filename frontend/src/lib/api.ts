@@ -19,8 +19,7 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/v1";
 
 /** Message shown when the browser cannot reach the API at all. */
-const UNREACHABLE =
-  "The API is not reachable. Check that the backend is running, then try again.";
+const UNREACHABLE = "The API is not reachable. Check that the backend is running, then try again.";
 
 /** Wire values of `app.db.enums.UserRole`. */
 export type UserRole = "admin" | "operator" | "viewer";
@@ -234,11 +233,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const payload: BodyInit | undefined =
     upload !== undefined ? upload.blob : body === undefined ? undefined : JSON.stringify(body);
   const contentType =
-    upload !== undefined
-      ? upload.contentType
-      : body === undefined
-        ? undefined
-        : "application/json";
+    upload !== undefined ? upload.contentType : body === undefined ? undefined : "application/json";
 
   let response: Response;
   try {
@@ -315,30 +310,15 @@ export const auth = {
 
 /** Wire values of `app.db.enums.FieldName`. */
 export type FieldName =
-  | "email"
-  | "phone"
-  | "address"
-  | "dob"
-  | "start_date"
-  | "end_date"
-  | "contract_value";
+  "email" | "phone" | "address" | "dob" | "start_date" | "end_date" | "contract_value";
 
 /** Wire values of `app.db.enums.FieldStatus`. */
 export type FieldStatus =
-  | "auto_accepted"
-  | "pending_review"
-  | "approved"
-  | "rejected"
-  | "unreadable";
+  "auto_accepted" | "pending_review" | "approved" | "rejected" | "unreadable";
 
 /** Wire values of `app.db.enums.ContractStatus`. */
 export type ContractStatus =
-  | "active"
-  | "reminder_sent"
-  | "responded"
-  | "renewed"
-  | "expired"
-  | "escalated";
+  "active" | "reminder_sent" | "responded" | "renewed" | "expired" | "escalated";
 
 /**
  * One field awaiting a person (`app.api.v1.review.ReviewItem`).
@@ -427,9 +407,7 @@ export interface FieldValue {
 export const review = {
   queue: (accessToken: string, cursor?: string) =>
     request<ReviewQueue>(
-      cursor === undefined
-        ? "/review/queue"
-        : `/review/queue?cursor=${encodeURIComponent(cursor)}`,
+      cursor === undefined ? "/review/queue" : `/review/queue?cursor=${encodeURIComponent(cursor)}`,
       { accessToken },
     ),
 
@@ -651,9 +629,7 @@ export const agent = {
   /** The tenant's recent decisions, or one contract's history. */
   decisions: (accessToken: string, contractId?: number) =>
     request<AgentDecisionList>(
-      contractId === undefined
-        ? "/agent/decisions"
-        : `/agent/decisions?contract_id=${contractId}`,
+      contractId === undefined ? "/agent/decisions" : `/agent/decisions?contract_id=${contractId}`,
       { accessToken },
     ),
 
@@ -992,13 +968,7 @@ export const contracts = {
 
 /** Dispatch state of a reminder row. Mirrors `app.db.enums.NotificationStatus`. */
 export type NotificationStatus =
-  | "pending"
-  | "sent"
-  | "delivered"
-  | "answered"
-  | "machine"
-  | "failed"
-  | "suppressed";
+  "pending" | "sent" | "delivered" | "answered" | "machine" | "failed" | "suppressed";
 
 /**
  * One outbound reminder, as `GET /notifications` returns it.
@@ -1150,10 +1120,8 @@ export const users = {
   /** Everyone in the caller's organisation. Unpaged: a tenant's staff is small. */
   list: (accessToken: string) => request<UserSummary[]>("/auth/users", { accessToken }),
 
-  create: (
-    accessToken: string,
-    payload: { email: string; password: string; role: UserRole },
-  ) => request<UserSummary>("/auth/users", { method: "POST", body: payload, accessToken }),
+  create: (accessToken: string, payload: { email: string; password: string; role: UserRole }) =>
+    request<UserSummary>("/auth/users", { method: "POST", body: payload, accessToken }),
 
   /**
    * Promote, demote, deactivate or reactivate.

@@ -243,12 +243,13 @@ jobs:
           fi
 
   # ------------------------------------------------------------------ frontend
-  # The three hooks that drive `scripts/run-frontend-check.mjs`, invoked
-  # directly, plus the production build. `npm ci` (not `npm install`) so the
-  # committed lockfile is what is tested — a floating resolution would make CI
-  # prove a different tree than the developer's.
+  # The four checks the pre-commit gate also runs on `frontend/` — typecheck
+  # (`tsc --noEmit`), eslint, prettier and vitest — invoked directly, plus the
+  # production build. `npm ci` (not `npm install`) so the committed lockfile is
+  # what is tested — a floating resolution would make CI prove a different tree
+  # than the developer's.
   frontend:
-    name: frontend (typecheck, eslint, vitest, build)
+    name: frontend (typecheck, eslint, prettier, vitest, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -270,6 +271,13 @@ jobs:
 
       - name: eslint
         run: npm run lint
+
+      # Equivalent of the `frontend-prettier` hook, and of `ruff format --check`
+      # in the backend job: check only, so a drifted file fails with the diff
+      # instead of being repaired by the runner. It sits next to `eslint` for
+      # the same reason the backend pairs those two (D10-167).
+      - name: prettier
+        run: npm run format:check
 
       - name: vitest
         run: npm test

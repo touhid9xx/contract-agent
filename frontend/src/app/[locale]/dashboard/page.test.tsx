@@ -320,9 +320,7 @@ describe("who may read the portfolio", () => {
 
     // Awaited, because the first paint is the loading card: asserting before the
     // read settles would pass on a screen that never rendered a figure at all.
-    expect(
-      await screen.findByRole("heading", { name: EN.dashboard.totalsHeading }),
-    ).toBeDefined();
+    expect(await screen.findByRole("heading", { name: EN.dashboard.totalsHeading })).toBeDefined();
     expect(countFor(EN.contracts.statuses.active)).toBe("1200");
     expect(dashboard.read).toHaveBeenCalledTimes(1);
     expect(vi.mocked(dashboard.read).mock.calls[0]).toStrictEqual([ACCESS]);

@@ -9823,6 +9823,42 @@ poster's carry the status only, because neither protocol names a code to carry.
 | Gated by | four tests in `tests/test_sms_sender.py`, 60 in the file passing |
 | Not proved | any new live Twilio request; account still `Trial`, `SMS_TRANSPORT=none` |
 
+### D10-167 — Prettier runs in the hook and in CI, and 23 files were rewritten
+
+**Prettier is now a gate in both places the backend already had one.** `frontend/package.json` gains
+`format` (`prettier --write .`) and `format:check` (`prettier --check .`);
+`scripts/run-frontend-check.mjs` accepts `format:check` in its `ALLOWED` set; a `frontend-prettier`
+hook covers `^frontend/`; and the `frontend` CI job gains a `prettier` step beside `eslint`,
+mirroring `ruff check` then `ruff format --check`. Check-only in CI, so a drifted file fails with
+the diff instead of being repaired by the runner.
+
+**23 source files were drifting and no gate could see it.** They are reformatted here, verified by
+replaying prettier over each file's `HEAD` blob and comparing bytes, so the diff is formatting only.
+A new `.prettierignore` excludes `next-env.d.ts`, `.next/`, `out/`, `next.config.ts.timestamp-*` and
+`package-lock.json` — generated or npm-owned, and checking them would fail on files nobody wrote
+(falsified: with an empty ignore path `next-env.d.ts` is reported).
+
+**What gated it.** `format:check` exits 0 over the directory; the hook passes under `--all-files`;
+`format` over the formatted tree writes nothing; `typecheck`, `eslint`, `next build` and the 395
+vitest tests are clean; and `prettier --check` still passes after `next build` regenerated the
+ignored artifacts. The gate was falsified end to end — a mis-formatted line appended to
+`src/lib/utils.ts` makes it exit 1 and name the file, the file is restored to a byte-identical
+`sha256`, and the gate returns to 0.
+
+**Limits.** The 23 reformatted files ship in the same commit as the gate, so `git blame` for those
+lines points at a style change. `demo/frontend/` stays ungated: no prettier dependency, no config.
+And `^3.4.2` resolves through the lockfile, so a future bump that changes formatting fails the gate
+rather than drifting in — intended, but it arrives as a wide diff.
+
+| `npm run format` | `prettier --write .` — wrote nothing on the formatted tree |
+| `npm run format:check` | the gate; on drift it exits 1 and names the file on **stderr** |
+| Pre-commit hook | `frontend-prettier`, `files: ^frontend/`, `pass_filenames: false` |
+| CI step | `prettier` beside `eslint`, check-only, before `vitest` |
+| Drift found and fixed | 23 source files, formatting only (byte-verified against `HEAD`) |
+| Ignored | `next-env.d.ts`, `.next/`, `out/`, `next.config.ts.timestamp-*`, `package-lock.json` |
+| Falsified | drift into `src/lib/utils.ts` → exit 1 naming it; restored byte-identical |
+| Not covered | `demo/frontend/` — no prettier dependency or config |
+
 ## Non-negotiable reminders
 
 - No low-confidence field may reach the notification pipeline.

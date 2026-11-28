@@ -53,8 +53,7 @@ export default function ReviewQueuePage() {
 
   const queue = useInfiniteQuery({
     queryKey: QUEUE_KEY,
-    queryFn: ({ pageParam }) =>
-      authorized((accessToken) => review.queue(accessToken, pageParam)),
+    queryFn: ({ pageParam }) => authorized((accessToken) => review.queue(accessToken, pageParam)),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
@@ -342,12 +341,7 @@ function ReviewCard({
         )}
 
         {revealedValue === undefined ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || !canDecide}
-            onClick={onReveal}
-          >
+          <Button size="sm" variant="outline" disabled={busy || !canDecide} onClick={onReveal}>
             {revealing ? t("review.revealing") : t("review.reveal")}
           </Button>
         ) : (
@@ -406,7 +400,9 @@ function ReviewCard({
 
         {canDecide && editing && (
           <div className="space-y-1.5">
-            <FieldLabel htmlFor={`review-value-${item.field_id}`}>{t("review.editLabel")}</FieldLabel>
+            <FieldLabel htmlFor={`review-value-${item.field_id}`}>
+              {t("review.editLabel")}
+            </FieldLabel>
             <Input
               id={`review-value-${item.field_id}`}
               name={`review-value-${item.field_id}`}

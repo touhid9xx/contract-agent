@@ -174,9 +174,7 @@ describe("the message catalogues", () => {
     // The same mistake in the other direction: translating `en.json`'s value and
     // leaving the English one replaced, which reads as fluent Bengali to a
     // Bengali reviewer and as nonsense on the English screens.
-    const leaked = [...flatEn]
-      .filter(([, english]) => BENGALI.test(english))
-      .map(([key]) => key);
+    const leaked = [...flatEn].filter(([, english]) => BENGALI.test(english)).map(([key]) => key);
     expect(leaked).toEqual([]);
   });
 

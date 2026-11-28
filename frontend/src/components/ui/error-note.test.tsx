@@ -53,9 +53,13 @@ afterEach(cleanup);
 
 describe("a refusal with a server id", () => {
   it("prints the screen's sentence and the id beneath it", () => {
-    const { container } = renderNote(new ApiError(409, "version_conflict", "Stale.", null, null, "trace-9"));
+    const { container } = renderNote(
+      new ApiError(409, "version_conflict", "Stale.", null, null, "trace-9"),
+    );
 
-    expect(container.textContent).toBe(`${SENTENCE}${EN.common.traceId.replace("{id}", "trace-9")}`);
+    expect(container.textContent).toBe(
+      `${SENTENCE}${EN.common.traceId.replace("{id}", "trace-9")}`,
+    );
   });
 
   it("announces the sentence as the alert, and not the id", () => {
@@ -89,10 +93,9 @@ describe("a refusal with a server id", () => {
   it("prints the Bengali id sentence on a Bengali screen", () => {
     // The id is locale-free; only the words around it move. A locale that fell back
     // to English would still print an id, so the sentence is the assertion.
-    const { container } = renderNote(
-      new ApiError(500, "server", "Boom.", null, null, "trace-9"),
-      { locale: "bn" },
-    );
+    const { container } = renderNote(new ApiError(500, "server", "Boom.", null, null, "trace-9"), {
+      locale: "bn",
+    });
 
     expect(container.textContent).toContain(BN.common.traceId.replace("{id}", "trace-9"));
     expect(container.textContent).not.toContain(EN.common.traceId.replace("{id}", "trace-9"));
@@ -104,7 +107,9 @@ describe("a refusal with nothing to quote", () => {
     // `TraceId` would render nothing here; the sentence must not follow it. An
     // envelope built outside a request has a real `null` id, and a reader who cannot
     // quote an id still has to be told their write was refused.
-    const { container } = renderNote(new ApiError(409, "version_conflict", "Stale.", null, null, null));
+    const { container } = renderNote(
+      new ApiError(409, "version_conflict", "Stale.", null, null, null),
+    );
 
     expect(container.textContent).toBe(SENTENCE);
     expect(screen.getByRole("alert").textContent).toBe(SENTENCE);

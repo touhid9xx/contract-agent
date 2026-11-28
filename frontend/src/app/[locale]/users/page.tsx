@@ -263,9 +263,7 @@ export default function UsersPage() {
                 </p>
               )}
 
-              {create.isError && (
-                <ErrorNote cause={create.error} describe={describeFailure} />
-              )}
+              {create.isError && <ErrorNote cause={create.error} describe={describeFailure} />}
             </CardContent>
           </Card>
 
@@ -285,9 +283,7 @@ export default function UsersPage() {
           {reset.isSuccess && (
             <Card>
               <CardHeader>
-                <CardTitle>
-                  {t("users.resetSucceeded", { email: reset.data.user.email })}
-                </CardTitle>
+                <CardTitle>{t("users.resetSucceeded", { email: reset.data.user.email })}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 <p className="rounded-lg bg-muted px-3 py-2 font-mono text-sm break-all">
@@ -362,9 +358,7 @@ export default function UsersPage() {
                 // Only the row an operator acted on may show an error: one shared
                 // message would blame every card for one refusal.
                 error={
-                  failure === null ? null : (
-                    <ErrorNote cause={failure} describe={describeFailure} />
-                  )
+                  failure === null ? null : <ErrorNote cause={failure} describe={describeFailure} />
                 }
                 onRole={(next) => {
                   update.mutate({ id: row.id, role: next });

@@ -203,7 +203,9 @@ function renderScreen(locale: Locale = "en") {
 /** The card's own heading text, which is also how these tests find a row. */
 function titleOf(entry: AgentDecision): string {
   return `${say(EN.agent.contractLabel, { id: entry.contract_id })} · ${
-    EN.agent[`channel${entry.channel === "email" ? "Email" : entry.channel === "sms" ? "Sms" : "Voice"}`]
+    EN.agent[
+      `channel${entry.channel === "email" ? "Email" : entry.channel === "sms" ? "Sms" : "Voice"}`
+    ]
   }`;
 }
 
@@ -371,8 +373,9 @@ describe("the address is the state", () => {
     await screen.findByText(titleOf(decision()));
     typeFilter("12abc");
 
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: EN.agent.filterApply }).disabled)
-      .toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: EN.agent.filterApply }).disabled,
+    ).toBe(true);
     fireEvent.submit(form);
 
     // The screen says why and stays put; it does not hand the router a value the

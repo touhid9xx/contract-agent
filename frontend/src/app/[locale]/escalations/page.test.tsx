@@ -371,7 +371,8 @@ describe("the address is the state", () => {
     });
 
     expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: EN.escalations.contractApply }).disabled,
+      screen.getByRole<HTMLButtonElement>("button", { name: EN.escalations.contractApply })
+        .disabled,
     ).toBe(true);
     fireEvent.submit(form);
 
@@ -519,9 +520,7 @@ describe("claiming and resolving", () => {
     fireEvent.click(within(card(first)).getByRole("button", { name: EN.escalations.claim }));
 
     await waitFor(() => {
-      expect(within(card(first)).getByRole("alert").textContent).toBe(
-        EN.escalations.closedRefusal,
-      );
+      expect(within(card(first)).getByRole("alert").textContent).toBe(EN.escalations.closedRefusal);
     });
     // "Someone closed this under you" and "that is not a move this queue allows"
     // are different facts about different rows; one shared sentence would be a
@@ -662,8 +661,9 @@ describe("the queue itself", () => {
     renderScreen();
 
     await screen.findByText(titleOf(row({ id: 32, contract_id: 8 })));
-    expect(within(card(row({ id: 31, contract_id: 7 }))).getByText(EN.escalations.overdueBadge))
-      .toBeDefined();
+    expect(
+      within(card(row({ id: 31, contract_id: 7 }))).getByText(EN.escalations.overdueBadge),
+    ).toBeDefined();
     expect(
       within(card(row({ id: 32, contract_id: 8 }))).queryByText(EN.escalations.overdueBadge),
     ).toBeNull();

@@ -324,7 +324,12 @@ function NotificationsScreen() {
               {t("notifications.contractApply")}
             </Button>
             {(scopeId !== undefined || scopeIsInvalid) && (
-              <Button size="sm" type="button" variant="ghost" onClick={() => scopeToAddress(undefined)}>
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                onClick={() => scopeToAddress(undefined)}
+              >
                 {t("notifications.contractClear")}
               </Button>
             )}
@@ -467,7 +472,9 @@ function NotificationsScreen() {
             <Card>
               <CardContent className="space-y-1">
                 <p className="text-sm">
-                  {scopeId === undefined ? t("notifications.empty") : t("notifications.emptyForContract")}
+                  {scopeId === undefined
+                    ? t("notifications.empty")
+                    : t("notifications.emptyForContract")}
                 </p>
                 <p className="text-xs text-muted-foreground">{t("notifications.emptyHint")}</p>
               </CardContent>
@@ -499,9 +506,7 @@ function NotificationsScreen() {
                 }
                 sentAt={row.sent_at === null ? null : instantFormat.format(new Date(row.sent_at))}
                 error={
-                  failure === null ? null : (
-                    <ErrorNote cause={failure} describe={describeFailure} />
-                  )
+                  failure === null ? null : <ErrorNote cause={failure} describe={describeFailure} />
                 }
                 onSend={() => {
                   send.mutate(row.id);

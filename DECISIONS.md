@@ -12743,3 +12743,55 @@ know what `21606` means. `last_error` is truncated at five hundred characters wh
 worker records it, which comfortably fits `HTTP 422, code 572002` and would still cut a longer
 detail. And this makes the *diagnosis* readable; it does not make a free account able to send, which
 stays a provisioning action outside the tree.
+
+### D10-167 — The format gate the frontend never had
+
+`frontend/` has carried `prettier` in its devDependencies and a `.prettierrc` since the app was
+created, and nothing has ever run either. It was not wrong, it was unused: the file declares
+`printWidth: 100`, `trailingComma: "all"` and no plugins, which is a style decision, and a style
+decision nothing enforces is a suggestion. The backend has gated both halves of this. `ruff` asks
+whether the code is right and `ruff-format` asks whether it is written the way its neighbours are;
+both are pre-commit hooks, and since `D10-46` both are CI steps too, in the check spelling rather
+than the fix spelling, because a runner that repairs a file and then passes has reported nothing.
+The frontend had only the first: `frontend-eslint`, plus `npm run lint` in CI. The gap was invisible
+because it produces no failure. It produces drift, which is silent until somebody reflows a file and
+the diff for a one-line change is the whole file. Measured now, 23 source files had drifted away
+from the committed config.
+
+**Why eslint is not the same check.** `eslint` and `prettier` were once neighbours and are not any
+more: ESLint 9 removed the core stylistic rules, because a linter that also decides where a line
+breaks has two jobs and does both worse. So this is not a redundant gate on top of the one that
+exists; it is the other half, and it is the half `ruff format` has always supplied on the Python
+side. The three call sites are deliberately the ones the other hooks use: `frontend-prettier` in
+`.pre-commit-config.yaml` driving `scripts/run-frontend-check.mjs` with `format:check` added to its
+`ALLOWED` set, and a `prettier` step in the `frontend` CI job beside `eslint`, mirroring
+`ruff check` then `ruff format --check`. CI checks only, so a drifted file fails with the diff
+rather than being repaired by the runner.
+
+**The ignore file is part of the gate, not a convenience.** `npm run format:check` runs from
+`frontend/`, so it has an opinion about `next-env.d.ts`, which `next build` regenerates on every run
+and `.gitignore` already disowns. Checking it would fail the gate on a file nobody wrote; rewriting
+it would have the next build write it back. So `.prettierignore` excludes the three generated paths
+and `package-lock.json`, which npm owns and which is tens of thousands of lines. This was falsified
+rather than assumed: with an empty ignore path `next-env.d.ts` is reported as drifted, so the file
+is load-bearing and not decoration.
+
+**What gated it.** `npm run format:check` exits 0 over the whole directory, and the
+`frontend-prettier` hook passes under `--all-files`. `npm run format` over an already-formatted tree
+writes nothing, which is the idempotence that makes the write variant safe to hand a developer.
+`typecheck`, `eslint`, `next build` and the suite's 395 tests are clean, and `prettier --check`
+still passes after `next build` regenerated the ignored artifacts, which is the one ordering a CI
+step could get wrong. The gate itself was falsified end to end: a mis-formatted line appended to
+`src/lib/utils.ts` makes the bridge exit 1 and name that file, the file is then restored to a
+byte-identical `sha256`, and the gate returns to 0. Without that third step the script would have
+passed while leaving a reformatted file behind it.
+
+**Limits.** The 23 files are reformatted in the same commit that adds the gate, which is what makes
+the gate green on arrival but also makes this the one commit where `git blame` for a line in those
+files points at a style change; splitting it would leave the gate red for a commit, which is worse.
+`demo/frontend/` remains ungated: it has neither a prettier dependency nor a config, and it is a
+shipped Phase 0 deliverable rather than a scratch demo, so the same argument applies to it — it is
+simply not made here. And the version is whatever `package-lock.json` resolves inside `^3.4.2`, so
+an `npm update` that bumps prettier can reformat files again; the gate then fails on the bump rather
+than letting the drift in, which is the intended behaviour but does mean a dependency bump can
+arrive with a wide diff.
