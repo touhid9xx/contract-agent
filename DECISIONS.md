@@ -12692,3 +12692,54 @@ outside the tree, and the `.env.example` note added here explains them rather th
 them. The SMS row's `pending` state is a fact about one tick on one day, not a standing guarantee
 that the next tick refuses. And the credential pasted into this session's history is unrotated
 still, which is the item `D10-164` already carries.
+
+### D10-166 — A refused send names which refusal it was
+
+`D10-165` recorded a real refusal from a real account: `422`, code `572002`, while the path segment,
+the credential pair and the body were all accepted. It also observed, in passing, that the column an
+operator would actually read could not have shown that code. `TwilioSender`'s refusal branch
+composed `SMS delivery failed (HTTP 422)` and never looked at the body, which was a deliberate rule
+and half right. The rule is that `Notification.last_error` is rendered by `GET /notifications` to
+any viewer, and a gateway's error body routinely quotes the recipient it rejected, so an error
+column must not become a second place a contact value leaks from. The half that was wrong: one
+status is not one problem. `572002` is *a trial account has no verified destination for this number*
+— pay, or verify the recipient — and `21606` is *that sender id is not an SMS-capable number this
+account owns*. Both are `422`, both are fixed somewhere other than this tree, and until now they
+were indistinguishable in the only place an operator looks.
+
+**What changed, and the shape of the argument.** The adapter now reads at most four kilobytes of the
+refusal body, parses it as JSON, and lifts exactly one field: `code`, and only if it is an `int`.
+Nothing else in the document is returned, logged or stored, so the PII rule is not weakened but made
+explicit — the field that crosses is a number, and Twilio's prose sits in the sibling `message`
+field next to it. `bool` is excluded because it subclasses `int` in Python and `true` is not a
+reason code. Every way the read can go wrong yields the status alone, which is exactly what the
+adapter reported before it read bodies: a hand-built `HTTPError` with no `fp` raises
+`AttributeError`, a stream already consumed raises again, and a body that is HTML rather than JSON
+fails to parse. The cap exists because a gateway that answers an error with a megabyte of HTML
+should not be able to turn a failed send into a memory problem.
+
+**Why only here.** The file holds three refusal branches and the other two still carry the status
+and nothing else — textbee's send, and the ARI poster that reports a dialler's own refusal. Neither
+protocol names a numeric reason code, so reading their bodies would be lifting prose and hoping,
+which is the thing the original rule refused to do. The asymmetry is in the gateways, not in the
+scrutiny: the check that keeps this honest is that `senders.py` still contains exactly two
+status-only refusal comments and one body-reading path, and the tests below pin what that path may
+return.
+
+**What gated it.** Four new tests against the fake transport, all four in `tests/test_sms_sender.py`
+beside the existing refusal test, which still passes untouched because its hand-built error carries
+no body: the numeric code reaches `last_error`; a body that is not JSON reports the status alone
+rather than raising; a `code` field holding a string is not echoed, so a contact value cannot ride
+in through it; and the real `572002` body from this session's refusal is carried through. Each of
+the first and third also asserts the contact number is absent from the message, which is the
+property the whole file exists to protect. `ruff`, `ruff format --check` and `mypy --strict` are
+clean, and the file's sixty tests pass.
+
+**Limits.** Proven against a constructed transport, not against Twilio: `SMS_TRANSPORT` is `none`
+and the account is `Trial`, so no new live request was made and this record cannot claim one. The
+two codes named are the two this session actually saw; Twilio's error catalogue is not in this tree,
+so the code is passed through opaquely rather than mapped to a remedy, and an operator still has to
+know what `21606` means. `last_error` is truncated at five hundred characters when the dispatch
+worker records it, which comfortably fits `HTTP 422, code 572002` and would still cut a longer
+detail. And this makes the *diagnosis* readable; it does not make a free account able to send, which
+stays a provisioning action outside the tree.

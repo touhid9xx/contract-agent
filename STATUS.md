@@ -9797,6 +9797,32 @@ actions. Inbound STOP remains proved only offline, with no public URL and `INBOU
 | Moved in the tree | `.env.example`'s Twilio note and this record |
 | Unmoved | no source file, no migration, no test logic |
 
+### D10-166 — `last_error` carries Twilio's numeric code, and nothing else
+
+**`last_error` now carries the reason code.** A refused Twilio send reports
+`SMS delivery failed (HTTP 422, code 572002)` instead of the status alone, so the two `422`s this
+account produces — an unverified destination and a sender id it does not own — are distinguishable
+in the column `GET /notifications` renders. Only an integer `code` is lifted from the body; the
+prose `message` beside it quotes the recipient and is never read into the error.
+
+**What gated it.** Four tests in `tests/test_sms_sender.py` against the fake transport — the code
+reaches the message, a non-JSON body reports the status alone, a string-typed `code` is not echoed,
+and the session's real `572002` body carries through — plus the existing body-less refusal test,
+unchanged. `ruff`, `ruff format --check`, `mypy --strict` and the file's sixty tests are clean.
+
+**Limits.** Constructed transport, not Twilio: `SMS_TRANSPORT=none` and a `Trial` account, so no new
+live request was made. The code is passed through opaquely — Twilio's catalogue is not in the tree,
+so `21606` still means nothing to an operator without the docs. Textbee's refusal and the ARI
+poster's carry the status only, because neither protocol names a code to carry.
+
+| `last_error` | `SMS delivery failed (HTTP 422, code 572002)` |
+| Lifted from the body | only an `int` `code`; `message` (which quotes the recipient) is not read |
+| No body, HTML body, string `code` | status alone — the pre-`D10-166` answer |
+| Body cap | 4096 bytes, read once |
+| Textbee | unchanged: status only, no code in that protocol |
+| Gated by | four tests in `tests/test_sms_sender.py`, 60 in the file passing |
+| Not proved | any new live Twilio request; account still `Trial`, `SMS_TRANSPORT=none` |
+
 ## Non-negotiable reminders
 
 - No low-confidence field may reach the notification pipeline.

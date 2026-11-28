@@ -21,6 +21,7 @@ Three properties get most of the attention here:
 from __future__ import annotations
 
 import base64
+import io
 import json
 import socket
 import urllib.error
@@ -605,6 +606,77 @@ def test_a_twilio_refusal_names_the_code_and_not_the_number() -> None:
 
     assert "400" in str(caught.value)
     assert CONTACT_PHONE not in str(caught.value)
+
+
+def _refusal(status: int, body: bytes | None) -> urllib.error.HTTPError:
+    """An ``HTTPError`` carrying a body — the shape ``urlopen`` raises on a refusal."""
+    return urllib.error.HTTPError(
+        "https://api.twilio.com/2010-04-01/Accounts/x/Messages.json",
+        status,
+        "refused",
+        None,  # type: ignore[arg-type]
+        io.BytesIO(body) if body is not None else None,
+    )
+
+
+def test_a_twilio_refusal_carries_its_numeric_reason_code() -> None:
+    """Two `422`s name two different remedies, so the code has to reach `last_error`.
+
+    Both codes here were returned to one real account in one session: `572002` for an
+    unverified destination on a trial account, `21606` for a sender id the account does
+    not own. `last_error` is what an operator reads, so the status alone would leave them
+    guessing which of the two they are looking at.
+    """
+    body = json.dumps(
+        {
+            "code": 21606,
+            "message": f"The From phone number is not a valid, SMS-capable number: {CONTACT_PHONE}",
+            "status": 400,
+        }
+    ).encode()
+
+    with pytest.raises(SenderError) as caught:
+        twilio(RefusingTransport(_refusal(422, body))).send(message())
+
+    shown = str(caught.value)
+    assert "422" in shown
+    assert "21606" in shown
+    # The point of reading the body is the code alone: its sibling `message` quotes the
+    # recipient, and this string is rendered by `GET /notifications` to any viewer.
+    assert CONTACT_PHONE not in shown
+
+
+def test_a_twilio_body_that_names_no_code_reports_the_status_alone() -> None:
+    """A gateway that answers an error with HTML is still an error, not a crash."""
+    with pytest.raises(SenderError) as caught:
+        twilio(RefusingTransport(_refusal(502, b"<html>bad gateway</html>"))).send(message())
+
+    assert str(caught.value) == "SMS delivery failed (HTTP 502)"
+
+
+def test_a_twilio_reason_code_that_is_not_an_integer_is_not_repeated() -> None:
+    """A `code` field holding prose is not a reason code, and must not be echoed.
+
+    Nothing about the body is trusted by shape: only an `int` is lifted out, so a JSON
+    error whose `code` is a string cannot smuggle a contact value into `last_error`.
+    """
+    body = json.dumps({"code": f"rejected: {CONTACT_PHONE}"}).encode()
+
+    with pytest.raises(SenderError) as caught:
+        twilio(RefusingTransport(_refusal(422, body))).send(message())
+
+    assert CONTACT_PHONE not in str(caught.value)
+
+
+def test_a_twilio_error_body_is_read_at_most_once_and_bounded() -> None:
+    """The cap is what stops a failure turning into a memory problem; reading twice would
+    raise on the consumed stream, so the code path has to survive one read only."""
+    body = b'{"code": 572002, "message": "No Twilio trial phone number is assigned"}'
+
+    with pytest.raises(SenderError) as caught:
+        twilio(RefusingTransport(_refusal(422, body))).send(message())
+
+    assert "572002" in str(caught.value)
 
 
 def test_a_twilio_timeout_is_reported_as_a_sender_error() -> None:

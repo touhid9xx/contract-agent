@@ -396,6 +396,47 @@ def _sms_provider_id(raw: bytes) -> str | None:
     return None
 
 
+#: How much of a gateway's error body is read to recover Twilio's numeric code.
+#:
+#: A cap rather than "read it all": the field wanted is four to six digits in a small
+#: JSON document, and a gateway that answers an error with a megabyte of HTML should not
+#: be able to turn a failed send into a memory problem.
+_ERROR_BODY_BYTES = 4096
+
+
+def _twilio_error_code(exc: urllib.error.HTTPError) -> int | None:
+    """Twilio's numeric reason code from an error body, or ``None`` when it names none.
+
+    One status is not one problem. ``422`` means "your request is well formed and I will
+    not send it", and *why* lives only in this number: ``572002`` is a trial account with
+    no verified destination for this number — pay, or verify the recipient — while
+    ``21606`` is a sender id that is not an SMS-capable number the account owns. Both were
+    returned to the same account in one session (``D10-165``), and the column an operator
+    actually reads, ``Notification.last_error``, is composed from the message this
+    function's caller raises. Without the code the two are indistinguishable there.
+
+    Only an ``int`` is ever returned, and that is the entire safety argument for reading
+    a refusal body at all: Twilio's sibling ``message`` field quotes the recipient it
+    rejected, and ``GET /notifications`` renders ``last_error`` to any viewer. A body that
+    is absent, unreadable, or carries a non-integer ``code`` yields ``None``, so the
+    caller reports the status alone — which is the answer this adapter gave before it
+    read bodies, and remains the answer whenever the body cannot be trusted.
+    """
+    try:
+        raw = exc.read(_ERROR_BODY_BYTES)
+    except (AttributeError, OSError, ValueError):
+        # ``fp`` is ``None`` on an HTTPError a test constructed by hand, and a body that
+        # has already been consumed raises on the second read. Neither is a send failure.
+        return None
+    try:
+        parsed: Any = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    code = parsed.get("code") if isinstance(parsed, dict) else None
+    # ``bool`` subclasses ``int`` in Python, and ``true`` is not a reason code.
+    return code if isinstance(code, int) and not isinstance(code, bool) else None
+
+
 class TwilioSender:
     """Delivers one SMS per Twilio Messages API call.
 
@@ -481,9 +522,13 @@ class TwilioSender:
         try:
             raw = self._transport(request, self._timeout)
         except urllib.error.HTTPError as exc:
-            # The status code is the actionable part and is all this carries: the body
-            # is gateway prose that routinely quotes the rejected recipient.
-            raise SenderError(f"SMS delivery failed (HTTP {exc.code})") from exc
+            # The status is the actionable part and is very nearly all this carries: the
+            # body is gateway prose that routinely quotes the rejected recipient. The
+            # numeric code is the one thing lifted out of it (``D10-166``), because two
+            # refusals of the same status name two different remedies.
+            code = _twilio_error_code(exc)
+            detail = f"HTTP {exc.code}" if code is None else f"HTTP {exc.code}, code {code}"
+            raise SenderError(f"SMS delivery failed ({detail})") from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SenderError(f"SMS delivery failed: {_failure_name(exc)}") from exc
         return _sms_provider_id(raw)
