@@ -12601,13 +12601,17 @@ does. The `browser` job matters most to this signature: the screens this gate co
 unit test can see, and that job spent 127 seconds proving they render.
 
 **What the signature does not certify.** Not that the ten are right, only that they are built and
-tested. Not production readiness: the SMS path has been proved against an independently
-reimplemented signature scheme and never against a real Twilio request, so *supports Twilio* is
-today a statement about `twilio_signature_matches` rather than about Twilio; the API key pasted into
-this session's history is still unrotated; there is no Kafka broker or `contract.ingested` consumer,
-by decision rather than omission (`D10-130`); and whether CI *gates* a merge is a repository setting
-an unauthenticated read cannot see, which `README.md` already says in as many words. Each of those
-is a carried item on this gate, not a footnote to it.
+tested. Not production readiness: the SMS path had been proved against an independently
+reimplemented signature scheme and never against a real Twilio request, so *supports Twilio* was a
+statement about `twilio_signature_matches` rather than about Twilio — since answered, in the
+refusing direction, by `D10-165`: a real outbound request was made and the account refused it at the
+trial gate with `572002` while accepting the path segment, the credentials and the body, so the
+adapter is now known to authenticate and to build a well-formed message. The inbound half is
+unchanged, and the STOP route is still proved only against an independent reimplementation. The API
+key and auth token pasted into this session's history are still unrotated; there is no Kafka broker
+or `contract.ingested` consumer, by decision rather than omission (`D10-130`); and whether CI
+*gates* a merge is a repository setting an unauthenticated read cannot see, which `README.md`
+already says in as many words. Each of those is a carried item on this gate, not a footnote to it.
 
 **Limits.** The milestone statement in `README.md` is checked for agreement between its two copies
 and never for truth — `test_readme.py`'s docstring says so at length — so this sign-off inherits the
@@ -12618,3 +12622,73 @@ test that changed is the row anchor in `test_readme.py`, widened to accept a sig
 parsing all three states and still demanding the declared range. The signature is a claim about the
 tree at `22f82a3`, and a later commit that breaks a covered milestone makes it false without making
 it wrong about the tree it named.
+
+### D10-165 — The reminder channel is a switch, and a free account decides where it points
+
+`D10-157` added Twilio as a second SMS gateway and `D10-164` signed the gate while saying, in as
+many words, that the SMS path had been proved against an independently reimplemented signature
+scheme and *never against a real Twilio request*. This session made one, against a real account and
+a real handset, and the account refused it: `422`, code `572002`, *No Twilio trial phone number is
+assigned for messaging to this destination number*. Four reads of the account said the same thing
+from the other side — `type: Trial`, balance `0.00 USD`, zero incoming phone numbers, zero verified
+recipients — and the sender id in use was a number that account does not own.
+
+**A refusal is evidence when you read which refusal it is.** `404` would have meant the account SID
+sat in the wrong segment of the URL. `401` would have meant the Basic pair was wrong, and Twilio
+accepts either an API key and its secret or the account SID and the primary auth token, which is
+exactly why `config.py` refuses to name a credential type and why the pair it is given is not a
+thing it can second-guess. `400` would have meant the form was malformed — no `To`, no `From`, a
+body over the limit. None of the three happened. So `TWILIO_ACCOUNT_SID`, `TWILIO_USERNAME`,
+`TWILIO_PASSWORD` and the request `TwilioSender` builds are all doing what the code says they do,
+and the only thing wrong is provisioning, which lives in a console and not in this tree.
+
+**No source line changed, because the seam was already there.**
+`Settings.deliverable_notification_channels` derives the deliverable set from the transport switches
+and `build_sender` builds a `RoutingSender` that knows only those channels, raising at start-up if
+the two disagree. So *reminders by e-mail, SMS configured but unsendable* is a state this build
+already expresses, in two settings: `NOTIFICATION_TRANSPORT=smtp` and `SMS_TRANSPORT=none`, with all
+four Twilio values left filled in. The refusal is structural rather than hopeful.
+`dispatch_notification` answers `SENDER_UNAVAILABLE` at the point where
+`notification.channel not in sender.channels`, which is before `resolve_recipient()` is called and
+therefore before the customer's number is decrypted at all, and `RoutingSender.send` raises rather
+than returning a quiet no-op, so a channel with no transport cannot be mistaken for one that
+delivered.
+
+**What gated it.** A probe run inside the compose network against the real stack — real `Settings`,
+the real `build_sender` output, the real `NotificationScheduler` and the real SMTP client, nothing
+patched — asserting twelve things and passing twelve. The load-bearing ones: the e-mail row ends
+`sent` with a provider message id and the message is genuinely in Mailpit at the appointment's own
+contact address; the SMS tick refuses with `SENDER_UNAVAILABLE` and leaves its row `pending` with
+`attempts` at `0` and no `last_error`; and `RoutingSender.send(sms)` raises. The `0` is the figure
+that matters, because `dispatch.py` increments `attempts` only after `resolve_recipient`, and the
+refusal precedes it — a count that stayed `0` is a number that was never read. The probe refuses to
+run unless `DATABASE_URL` is SQLite, so no probe row can reach the stack's MySQL, and a separate
+read confirmed the stack held only its own tenant afterwards.
+
+**The stack sent real mail while this happened, and that is the stronger evidence.** With the
+recreated containers on `NOTIFICATION_TRANSPORT=smtp`, three messages arrived in Mailpit that no
+probe produced: two attention-verdict alerts to the operator address, raised and then cleared, and
+one *Contract expiry reminder* to a contract's own billing contact, written by the scheduler worker
+under its own row lock. That exercises a journey no unit test walks end to end — a due reminder
+claimed, rendered, relayed and stamped `sent` — with a real renderer behind it. It is worth more
+than the probe precisely because the probe chose which row to tick and the scheduler chose this one.
+
+**What this makes false, amended here and not later.** `D10-164` said the SMS path had never seen a
+real Twilio request and that *supports Twilio* was therefore a statement about
+`twilio_signature_matches` rather than about Twilio. Half of that is now false. The outbound adapter
+has been answered by Twilio, so the claim covers a request that was built, authenticated and refused
+for a reason outside the code. The inbound half is untouched: the STOP route still has no public URL
+to be pointed at, `INBOUND_TRANSPORT` is still `none`, and the Twilio signature scheme is still
+proved only against an independent reimplementation. The sentence is amended in place rather than
+struck, because the reasoning it records was sound and only its tense was overtaken.
+
+**Limits.** Mailpit is a development relay, so this proves the code sends and refuses correctly and
+not that a real inbox receives: relays, greylisting and bounces are still outside the build. The
+transport state lives in an untracked `.env`, so the decision is recorded here while the switch that
+implements it is versioned nowhere — a fresh checkout still starts on `none` and serves nothing,
+which is the honest default and not an oversight. A free account cannot be configured into
+delivering: buying a number, verifying a destination and holding a balance are operator actions
+outside the tree, and the `.env.example` note added here explains them rather than substituting for
+them. The SMS row's `pending` state is a fact about one tick on one day, not a standing guarantee
+that the next tick refuses. And the credential pasted into this session's history is unrotated
+still, which is the item `D10-164` already carries.

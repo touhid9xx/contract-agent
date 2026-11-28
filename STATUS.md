@@ -9740,10 +9740,12 @@ is merely next.
 jobs, `browser` among them — the job that boots the real stack and drives Chromium through every
 screen and the signed-in journey. No source line changed between that run and this record.
 
-**What it does not certify.** That the ten are right; that the deployment is ready. The SMS path has
-never seen a real Twilio request, so *supports Twilio* is a claim about `twilio_signature_matches`;
-the pasted API key is still unrotated; there is no Kafka broker by decision (`D10-130`); and whether
-CI gates a merge is invisible to an unauthenticated read.
+**What it does not certify.** That the ten are right; that the deployment is ready. The SMS path had
+never seen a real Twilio request, so *supports Twilio* was a claim about `twilio_signature_matches`;
+`D10-165` made one and was refused at the trial gate (`572002`), which proves the request and the
+credentials and leaves inbound STOP proved only offline. The pasted API key and auth token are still
+unrotated; there is no Kafka broker by decision (`D10-130`); and whether CI gates a merge is
+invisible to an unauthenticated read.
 
 **Limits.** The `README.md` statement this gate leans on is agreement-checked, never truth-checked,
 so the signature is no stronger than the row: it pins that the two statements move together and that
@@ -9755,6 +9757,44 @@ anchor in `test_readme.py` did, because a signed row is a shape the old guard re
 | Certifies | code, a failing test, a decision record and a status block, times ten |
 | Not signed | `P2-K`, `P2-L` — specified nowhere but the range; unbuildable here |
 | Moved | `README.md`'s row and status; `test_readme.py`'s row anchor |
+| Unmoved | no source file, no migration, no test logic |
+
+### D10-165 — Reminders go by e-mail, and the SMS switch stays off with its values filled in
+
+**Served, by e-mail only.** `NOTIFICATION_TRANSPORT=smtp` with `SMS_TRANSPORT=none` leaves
+`deliverable_notification_channels` reporting `['email']`, so `build_sender` builds a
+`RoutingSender` whose only channel is e-mail and an SMS reminder is refused with
+`SENDER_UNAVAILABLE` before its contact is read. No source line changed for this: the seam already
+derived the channel set from the switches, and the change was which way they point.
+
+**Why the SMS switch stays off while its values are filled in.** A free Twilio account cannot
+message an unverified destination or send from a number it does not own, and neither is a setting: a
+live attempt came back `422` / `572002` against an account that reports `Trial`, `0.00 USD`, zero
+numbers and zero verified recipients. The four values stay in place so that provisioning is the only
+step left, and `SMS_TRANSPORT=none` keeps the limit structural rather than a hope — the switch does
+not name a channel, so dispatch refuses before `resolve_recipient` decrypts anything.
+
+**What gated it.** A twelve-check probe against the real stack inside the compose network — real
+`Settings`, `build_sender`, `NotificationScheduler` and SMTP client, no patching — with the e-mail
+row ending `sent` and present in Mailpit and the SMS row left `pending` at `attempts=0` with no
+`last_error`. Beside it, three messages the actual workers sent: two attention-verdict alerts and
+one expiry reminder to a contract's billing contact, the scheduler having chosen the row rather than
+a probe. `ruff`, `mypy --strict`, lint and typecheck are clean.
+
+**Limits.** Mailpit proves the code, not delivery to a real inbox: relays and bounces are still
+outside the build. The switch lives in an untracked `.env`, so this record is the decision and no
+commit is the state — a fresh checkout starts on `none` and sends nothing. A free account cannot be
+configured into sending; buying a number, verifying a destination and holding a balance are operator
+actions. Inbound STOP remains proved only offline, with no public URL and `INBOUND_TRANSPORT` still
+`none`. The pasted credentials are still unrotated.
+
+| Deliverable channel | `['email']` — `NOTIFICATION_TRANSPORT=smtp`, `SMS_TRANSPORT=none` |
+| SMS reminder | refused `SENDER_UNAVAILABLE` before `resolve_recipient`; row stays `pending` |
+| Its `attempts` | `0` — the counter is incremented after the refusal, never reached |
+| Twilio values | four filled, none selected; provisioning is the missing step |
+| Live refusal | `422` / `572002`; no `404`, `401` or `400` on path, credentials or body |
+| Sent by the stack | two attention alerts and one expiry reminder, in Mailpit |
+| Moved in the tree | `.env.example`'s Twilio note and this record |
 | Unmoved | no source file, no migration, no test logic |
 
 ## Non-negotiable reminders
