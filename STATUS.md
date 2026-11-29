@@ -9846,9 +9846,10 @@ ignored artifacts. The gate was falsified end to end — a mis-formatted line ap
 `sha256`, and the gate returns to 0.
 
 **Limits.** The 23 reformatted files ship in the same commit as the gate, so `git blame` for those
-lines points at a style change. `demo/frontend/` stays ungated: no prettier dependency, no config.
-And `^3.4.2` resolves through the lockfile, so a future bump that changes formatting fails the gate
-rather than drifting in — intended, but it arrives as a wide diff.
+lines points at a style change. `demo/frontend/` stays out of *this* gate because it is a separate
+npm package rather than an omission — `D10-168` gives it one of its own. And `^3.4.2` resolves
+through the lockfile, so a future bump that changes formatting fails the gate rather than drifting
+in — intended, but it arrives as a wide diff.
 
 | `npm run format` | `prettier --write .` — wrote nothing on the formatted tree |
 | `npm run format:check` | the gate; on drift it exits 1 and names the file on **stderr** |
@@ -9857,7 +9858,44 @@ rather than drifting in — intended, but it arrives as a wide diff.
 | Drift found and fixed | 23 source files, formatting only (byte-verified against `HEAD`) |
 | Ignored | `next-env.d.ts`, `.next/`, `out/`, `next.config.ts.timestamp-*`, `package-lock.json` |
 | Falsified | drift into `src/lib/utils.ts` → exit 1 naming it; restored byte-identical |
-| Not covered | `demo/frontend/` — no prettier dependency or config |
+| Not covered here | `demo/frontend/` — a separate package, gated by `D10-168` |
+
+### D10-168 — The demo app is gated too, and sixteen files were rewritten
+
+**`D10-167`'s deferral is closed.** `demo/frontend/` — the Phase 0 deliverable, a separate npm
+package with its own lockfile — now carries its own `.prettierrc` (the same six keys as
+`frontend/`), its own `.prettierignore`, `format` and `format:check` scripts, a `prettier`
+devDependency, a `demo-frontend-prettier` hook and a `prettier` step in the `demo-frontend` CI job,
+check-only so a drifted file reports itself instead of being repaired by the runner.
+
+**Sixteen files had drifted while both typechecks stayed green.** Fifteen sources plus
+`tsconfig.json`, reformatted here. Prettier resolves its config upward and `frontend/.prettierrc` is
+not an ancestor of `demo/frontend`, so a run inside the demo had no house style to find: measured on
+one input with the demo's config unreachable, the defaults give 185 lines at a widest of 79 where
+this repo's config gives 149 at 100. The demo therefore carries its own copy of the style rather
+than inheriting one that was never there.
+
+**What gated it.** `format:check` exits 0 over the directory; the `demo-frontend-prettier` hook
+passes under `--all-files`; `typecheck` and `next build` are clean and the gate still passes after
+`next build` regenerated the ignored artifacts. Falsified twice: drift into `src/lib/utils.ts` makes
+the bridge exit 1 and name it, restored byte-identical by `sha256`; and with `.prettierignore` moved
+aside the gate fails on `next-env.d.ts`, so the ignore file is load-bearing.
+
+**Limits.** The sixteen reformatted files ship with the gate, so `git blame` for those lines points
+at a style change. Nothing checks that the two `.prettierrc` files agree, so they can diverge
+silently. And the demo still has no `eslint` config, so this gate covers formatting only.
+
+| `npm run format` | `prettier --write .` inside `demo/frontend` |
+| `npm run format:check` | the gate; on drift it exits 1 and names the file on **stderr** |
+| Pre-commit hook | `demo-frontend-prettier`, `format:check demo/frontend` |
+| CI step | `prettier` in the `demo-frontend` job beside `typecheck`, check-only |
+| Config | its own `.prettierrc` — `frontend/`'s is not an ancestor of a separate package |
+| Why it was needed | no config reachable → defaults: 185 lines at 79 vs 149 at 100 |
+| Ignored | `next-env.d.ts`, `.next/`, `out/`, `next.config.ts.timestamp-*`, `package-lock.json` |
+| Drift found and fixed | 16 files (15 sources + `tsconfig.json`), formatting only |
+| Falsified | drift into `src/lib/utils.ts` → exit 1 naming it; restored byte-identical |
+| Falsified | `.prettierignore` moved aside → the gate fails on `next-env.d.ts` |
+| Not covered | `eslint` — the demo has no config for it |
 
 ## Non-negotiable reminders
 

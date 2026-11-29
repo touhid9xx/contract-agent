@@ -19,7 +19,10 @@ export function ConfidenceBar({
   const low = value < threshold;
 
   return (
-    <div className={cn("flex items-center gap-2", className)} title={`confidence ${confidenceLabel(value)}`}>
+    <div
+      className={cn("flex items-center gap-2", className)}
+      title={`confidence ${confidenceLabel(value)}`}
+    >
       <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div
           className={cn("h-full rounded-full", low ? "bg-warning" : "bg-success")}
@@ -27,7 +30,9 @@ export function ConfidenceBar({
         />
       </div>
       {showLabel ? (
-        <span className={cn("tabular-nums text-xs", low ? "text-warning" : "text-muted-foreground")}>
+        <span
+          className={cn("tabular-nums text-xs", low ? "text-warning" : "text-muted-foreground")}
+        >
           {confidenceLabel(value)}
         </span>
       ) : null}

@@ -37,18 +37,36 @@ export default function DashboardPage() {
 
       <section aria-label="Headline counts" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {query.isLoading
-          ? Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-24 w-full" />)
+          ? Array.from({ length: 4 }).map((_, index) => (
+              <Skeleton key={index} className="h-24 w-full" />
+            ))
           : query.data
             ? [
                 { label: "Active contracts", value: query.data.counts.active_contracts, tone: "" },
-                { label: "Expiring in 30 days", value: query.data.counts.expiring_in_30_days, tone: "" },
-                { label: "Awaiting human review", value: query.data.counts.awaiting_review, tone: "text-warning" },
-                { label: "Escalations (2wk)", value: query.data.counts.escalations, tone: "text-danger" },
+                {
+                  label: "Expiring in 30 days",
+                  value: query.data.counts.expiring_in_30_days,
+                  tone: "",
+                },
+                {
+                  label: "Awaiting human review",
+                  value: query.data.counts.awaiting_review,
+                  tone: "text-warning",
+                },
+                {
+                  label: "Escalations (2wk)",
+                  value: query.data.counts.escalations,
+                  tone: "text-danger",
+                },
               ].map((stat) => (
                 <Card key={stat.label} className="p-4">
                   <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  <p className={cn("mt-1 text-2xl font-semibold tabular-nums", stat.tone)}>{formatNumber(stat.value)}</p>
-                  <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">Mocked</p>
+                  <p className={cn("mt-1 text-2xl font-semibold tabular-nums", stat.tone)}>
+                    {formatNumber(stat.value)}
+                  </p>
+                  <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Mocked
+                  </p>
                 </Card>
               ))
             : null}
@@ -75,9 +93,14 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, pct)}%` }} />
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${Math.min(100, pct)}%` }}
+                      />
                     </div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Mocked</p>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Mocked
+                    </p>
                   </div>
                 );
               })
@@ -98,13 +121,20 @@ export default function DashboardPage() {
                 <div key={item.channel} className="flex items-center gap-2">
                   <span className="w-12 text-xs capitalize">{item.channel}</span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${item.percent}%` }} />
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${item.percent}%` }}
+                    />
                   </div>
-                  <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{item.percent}%</span>
+                  <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">
+                    {item.percent}%
+                  </span>
                 </div>
               ))
             )}
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Mocked · fixed fixture</p>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              Mocked · fixed fixture
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -112,7 +142,10 @@ export default function DashboardPage() {
       <Card>
         <CardHeader>
           <CardTitle>Recent activity</CardTitle>
-          <Link href="/contracts" className="flex items-center gap-1 text-xs text-primary hover:underline">
+          <Link
+            href="/contracts"
+            className="flex items-center gap-1 text-xs text-primary hover:underline"
+          >
             All contracts <ArrowRight className="h-3 w-3" aria-hidden />
           </Link>
         </CardHeader>
@@ -123,7 +156,9 @@ export default function DashboardPage() {
             <ul className="divide-y">
               {query.data?.recent_activity.map((item) => (
                 <li key={item.id} className="flex items-start gap-3 py-2 text-sm">
-                  <span className="w-11 shrink-0 text-xs tabular-nums text-muted-foreground">{formatTime(item.at)}</span>
+                  <span className="w-11 shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {formatTime(item.at)}
+                  </span>
                   <span
                     className={cn(
                       "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
@@ -133,7 +168,10 @@ export default function DashboardPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate">{item.text}</p>
-                    <Link href={`/contracts/${item.contract_id}`} className="text-xs text-primary hover:underline">
+                    <Link
+                      href={`/contracts/${item.contract_id}`}
+                      className="text-xs text-primary hover:underline"
+                    >
                       {item.detail}
                     </Link>
                   </div>

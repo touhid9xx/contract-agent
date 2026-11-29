@@ -39,7 +39,8 @@ export default function ContractDetailPage() {
     enabled: Number.isFinite(contractId),
   });
 
-  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
+  const invalidate = () =>
+    void queryClient.invalidateQueries({ queryKey: ["contract", contractId] });
 
   const noteMutation = useMutation({
     mutationFn: () => api.addNote(contractId, note.trim()),
@@ -64,7 +65,10 @@ export default function ContractDetailPage() {
   const escalateMutation = useMutation({
     mutationFn: () => api.escalate(contractId),
     onSuccess: (result) => {
-      pushToast(result.created ? "Escalation raised (mocked)." : "An open escalation already exists.", result.created ? "success" : "info");
+      pushToast(
+        result.created ? "Escalation raised (mocked)." : "An open escalation already exists.",
+        result.created ? "success" : "info",
+      );
       invalidate();
     },
     onError: (error: Error) => pushToast(error.message, "error"),
@@ -79,7 +83,10 @@ export default function ContractDetailPage() {
     onError: (error: Error) => pushToast(error.message, "error"),
   });
 
-  const groupedTimeline = useMemo(() => groupByDay(query.data?.timeline ?? []), [query.data?.timeline]);
+  const groupedTimeline = useMemo(
+    () => groupByDay(query.data?.timeline ?? []),
+    [query.data?.timeline],
+  );
 
   if (query.isError) {
     return (
@@ -104,7 +111,9 @@ export default function ContractDetailPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-semibold tracking-tight">{shortId(contract.id)} · {contract.customer_name}</h1>
+                <h1 className="text-lg font-semibold tracking-tight">
+                  {shortId(contract.id)} · {contract.customer_name}
+                </h1>
                 <StatusBadge status={contract.status} />
                 <MockedBadge />
               </div>
@@ -127,15 +136,34 @@ export default function ContractDetailPage() {
                 <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden />
                 Add note
               </Button>
-              <Button size="sm" variant="outline" onClick={() => rerunMutation.mutate()} disabled={rerunMutation.isPending || blocked} title={blocked ? "Pipeline blocked until review is resolved" : undefined}>
-                <RefreshCw className={cn("h-3.5 w-3.5", rerunMutation.isPending && "animate-spin")} aria-hidden />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => rerunMutation.mutate()}
+                disabled={rerunMutation.isPending || blocked}
+                title={blocked ? "Pipeline blocked until review is resolved" : undefined}
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", rerunMutation.isPending && "animate-spin")}
+                  aria-hidden
+                />
                 {rerunMutation.isPending ? "Running…" : "Re-run agent"}
               </Button>
-              <Button size="sm" variant="danger" onClick={() => escalateMutation.mutate()} disabled={escalateMutation.isPending}>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => escalateMutation.mutate()}
+                disabled={escalateMutation.isPending}
+              >
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
                 Escalate now
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => respondedMutation.mutate()} disabled={respondedMutation.isPending}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => respondedMutation.mutate()}
+                disabled={respondedMutation.isPending}
+              >
                 <Send className="h-3.5 w-3.5" aria-hidden />
                 Mark responded
               </Button>
@@ -145,15 +173,16 @@ export default function ContractDetailPage() {
           {blocked ? (
             <p className="mt-3 flex items-start gap-2 rounded-md border border-warning/40 bg-warning-muted px-3 py-2 text-xs text-warning">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              Pipeline blocked — a field is awaiting human review. The agent will not run and no notification can be
-              sent until it is resolved.
+              Pipeline blocked — a field is awaiting human review. The agent will not run and no
+              notification can be sent until it is resolved.
             </p>
           ) : null}
 
           {detail.escalation ? (
             <p className="mt-2 flex items-start gap-2 rounded-md border border-danger/40 bg-danger-muted px-3 py-2 text-xs text-danger">
               <Flag className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              Escalation {detail.escalation.status.replace("_", " ")} · SLA {formatDateTime(detail.escalation.sla_deadline)}
+              Escalation {detail.escalation.status.replace("_", " ")} · SLA{" "}
+              {formatDateTime(detail.escalation.sla_deadline)}
             </p>
           ) : null}
 
@@ -168,7 +197,11 @@ export default function ContractDetailPage() {
                 className="w-full rounded-md border bg-input px-3 py-2 text-sm outline-none focus-visible:border-ring"
               />
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => noteMutation.mutate()} disabled={!note.trim() || noteMutation.isPending}>
+                <Button
+                  size="sm"
+                  onClick={() => noteMutation.mutate()}
+                  disabled={!note.trim() || noteMutation.isPending}
+                >
                   Save note
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setNoteOpen(false)}>
@@ -198,14 +231,19 @@ export default function ContractDetailPage() {
                   return (
                     <li key={field.id} className="flex items-center justify-between gap-2 py-2">
                       <div className="min-w-0">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">{field.field}</p>
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          {field.field}
+                        </p>
                         <p className="truncate font-medium">{field.value}</p>
                         <p className="truncate text-[11px] text-muted-foreground">{field.source}</p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <ConfidenceBar value={field.confidence} />
                         {field.status === "pending_review" ? (
-                          <Link href="/review" className="text-[11px] font-medium text-warning hover:underline">
+                          <Link
+                            href="/review"
+                            className="text-[11px] font-medium text-warning hover:underline"
+                          >
                             review →
                           </Link>
                         ) : low ? (
@@ -220,7 +258,12 @@ export default function ContractDetailPage() {
           </CardContent>
         </Card>
 
-        <AgentDecisionCard decision={decision} loading={query.isLoading} blocked={blocked} contractId={contractId} />
+        <AgentDecisionCard
+          decision={decision}
+          loading={query.isLoading}
+          blocked={blocked}
+          contractId={contractId}
+        />
       </div>
 
       <Card>
@@ -232,7 +275,9 @@ export default function ContractDetailPage() {
           {query.isLoading ? (
             <SkeletonRows rows={6} />
           ) : groupedTimeline.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No timeline events for this contract yet.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No timeline events for this contract yet.
+            </p>
           ) : (
             <div className="space-y-5">
               {groupedTimeline.map(([day, events]) => (
@@ -260,7 +305,10 @@ export default function ContractDetailPage() {
 
 function BackLink() {
   return (
-    <Link href="/contracts" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+    <Link
+      href="/contracts"
+      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+    >
       <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
       Contracts
     </Link>
@@ -354,12 +402,18 @@ function AgentDecisionCard({
             <span className="rounded-md bg-accent px-2 py-1 text-sm font-medium capitalize text-accent-foreground">
               {decision.channel}
             </span>
-            <span className="text-xs text-muted-foreground">confidence {decision.confidence.toFixed(2)}</span>
+            <span className="text-xs text-muted-foreground">
+              confidence {decision.confidence.toFixed(2)}
+            </span>
             {decision.original_channel ? (
-              <span className="text-[11px] text-muted-foreground">(was {decision.original_channel})</span>
+              <span className="text-[11px] text-muted-foreground">
+                (was {decision.original_channel})
+              </span>
             ) : null}
             {decision.rerun_count > 0 ? (
-              <span className="text-[11px] text-muted-foreground">· re-run {decision.rerun_count}</span>
+              <span className="text-[11px] text-muted-foreground">
+                · re-run {decision.rerun_count}
+              </span>
             ) : null}
           </div>
         </div>
@@ -372,12 +426,24 @@ function AgentDecisionCard({
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Provenance</p>
           <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-            <div>prompt <span className="text-foreground">{decision.prompt_version}</span></div>
-            <div>model <span className="text-foreground">{decision.llm_model}</span></div>
-            <div>decision <span className="text-foreground">#{decision.id}</span></div>
-            <div>version <span className="text-foreground">{decision.version}</span></div>
-            <div>re-runs <span className="text-foreground">{decision.rerun_count}</span></div>
-            <div>corr <span className="text-foreground">{shortId(decision.correlation_id)}</span></div>
+            <div>
+              prompt <span className="text-foreground">{decision.prompt_version}</span>
+            </div>
+            <div>
+              model <span className="text-foreground">{decision.llm_model}</span>
+            </div>
+            <div>
+              decision <span className="text-foreground">#{decision.id}</span>
+            </div>
+            <div>
+              version <span className="text-foreground">{decision.version}</span>
+            </div>
+            <div>
+              re-runs <span className="text-foreground">{decision.rerun_count}</span>
+            </div>
+            <div>
+              corr <span className="text-foreground">{shortId(decision.correlation_id)}</span>
+            </div>
           </dl>
         </div>
 
@@ -385,12 +451,15 @@ function AgentDecisionCard({
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Review state</p>
           <p className="mt-1 text-[11px] text-muted-foreground">
             needs_review{" "}
-            <span className={cn("font-medium", decision.needs_review ? "text-warning" : "text-success")}>
+            <span
+              className={cn("font-medium", decision.needs_review ? "text-warning" : "text-success")}
+            >
               {String(decision.needs_review)}
             </span>
             {decision.overridden_by ? (
               <>
-                {" · "}overridden by <span className="text-foreground">{shortId(decision.overridden_by)}</span>
+                {" · "}overridden by{" "}
+                <span className="text-foreground">{shortId(decision.overridden_by)}</span>
               </>
             ) : null}
           </p>
@@ -407,10 +476,20 @@ function AgentDecisionCard({
             <option value="sms">sms</option>
             <option value="voice">voice</option>
           </select>
-          <Button size="sm" variant="outline" onClick={() => overrideMutation.mutate()} disabled={overrideMutation.isPending}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => overrideMutation.mutate()}
+            disabled={overrideMutation.isPending}
+          >
             Override channel
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => flagMutation.mutate()} disabled={flagMutation.isPending}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => flagMutation.mutate()}
+            disabled={flagMutation.isPending}
+          >
             <Flag className="h-3.5 w-3.5" aria-hidden />
             Flag for review
           </Button>
@@ -427,7 +506,10 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
   return (
     <li className="relative">
       <span
-        className={cn("absolute -left-[21px] top-2 h-2 w-2 rounded-full", warn ? "bg-warning" : "bg-primary")}
+        className={cn(
+          "absolute -left-[21px] top-2 h-2 w-2 rounded-full",
+          warn ? "bg-warning" : "bg-primary",
+        )}
         aria-hidden
       />
       <button
@@ -436,7 +518,13 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
         aria-expanded={open}
         className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted"
       >
-        <ChevronRight className={cn("mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} aria-hidden />
+        <ChevronRight
+          className={cn(
+            "mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-90",
+          )}
+          aria-hidden
+        />
         <span className="w-16 shrink-0 text-[11px] tabular-nums text-muted-foreground">
           {formatDateTime(event.at).split(" · ")[1]}
         </span>
@@ -451,7 +539,7 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
       </button>
       {open ? (
         <pre className="mb-1 ml-8 overflow-x-auto rounded-md border bg-muted/50 p-2 text-[11px] leading-relaxed">
-{JSON.stringify(event.payload, null, 2)}
+          {JSON.stringify(event.payload, null, 2)}
         </pre>
       ) : null}
     </li>

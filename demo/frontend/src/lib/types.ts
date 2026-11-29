@@ -1,5 +1,6 @@
 export type Channel = "email" | "sms" | "voice";
-export type ContractStatus = "active" | "reminder_sent" | "responded" | "renewed" | "expired" | "escalated" | "review";
+export type ContractStatus =
+  "active" | "reminder_sent" | "responded" | "renewed" | "expired" | "escalated" | "review";
 export type RiskLevel = "low" | "medium" | "high";
 
 export interface Contract {

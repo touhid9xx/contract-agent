@@ -20,7 +20,8 @@ export default function EscalationsPage() {
   const query = useQuery({ queryKey: ["escalations"], queryFn: api.escalations });
 
   const assignMutation = useMutation({
-    mutationFn: ({ id, assignee }: { id: number; assignee: string }) => api.assignEscalation(id, assignee),
+    mutationFn: ({ id, assignee }: { id: number; assignee: string }) =>
+      api.assignEscalation(id, assignee),
     onSuccess: () => {
       pushToast("Escalation assigned to you (mocked).", "success");
       void queryClient.invalidateQueries({ queryKey: ["escalations"] });
@@ -74,27 +75,47 @@ export default function EscalationsPage() {
                 escalation={escalation}
                 breached
                 busy={busy(escalation.id)}
-                onAssign={() => assignMutation.mutate({ id: escalation.id, assignee: "me@acme.test" })}
+                onAssign={() =>
+                  assignMutation.mutate({ id: escalation.id, assignee: "me@acme.test" })
+                }
                 onResolve={() => resolveMutation.mutate(escalation.id)}
               />
             ))}
           </Section>
 
-          <Section title="Open" count={data?.open.length ?? 0} tone="warning" emptyLabel="No open escalations.">
+          <Section
+            title="Open"
+            count={data?.open.length ?? 0}
+            tone="warning"
+            emptyLabel="No open escalations."
+          >
             {(data?.open ?? []).map((escalation) => (
               <EscalationRow
                 key={escalation.id}
                 escalation={escalation}
                 busy={busy(escalation.id)}
-                onAssign={() => assignMutation.mutate({ id: escalation.id, assignee: "me@acme.test" })}
+                onAssign={() =>
+                  assignMutation.mutate({ id: escalation.id, assignee: "me@acme.test" })
+                }
                 onResolve={() => resolveMutation.mutate(escalation.id)}
               />
             ))}
           </Section>
 
-          <Section title="Resolved (last 24h)" count={data?.resolved.length ?? 0} tone="success" emptyLabel="Nothing resolved yet.">
+          <Section
+            title="Resolved (last 24h)"
+            count={data?.resolved.length ?? 0}
+            tone="success"
+            emptyLabel="Nothing resolved yet."
+          >
             {(data?.resolved ?? []).map((escalation) => (
-              <EscalationRow key={escalation.id} escalation={escalation} busy={false} onAssign={() => {}} onResolve={() => {}} />
+              <EscalationRow
+                key={escalation.id}
+                escalation={escalation}
+                busy={false}
+                onAssign={() => {}}
+                onResolve={() => {}}
+              />
             ))}
           </Section>
 
@@ -128,11 +149,20 @@ function Section({
 
   return (
     <section className="space-y-2">
-      <h2 className={cn("flex items-center gap-2 text-xs font-semibold uppercase tracking-wide", toneClass)}>
+      <h2
+        className={cn(
+          "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide",
+          toneClass,
+        )}
+      >
         {title} <span className="text-muted-foreground">({count})</span>
       </h2>
       {count === 0 ? (
-        <EmptyState title={emptyLabel} description="Nothing to action in this bucket right now." compact />
+        <EmptyState
+          title={emptyLabel}
+          description="Nothing to action in this bucket right now."
+          compact
+        />
       ) : (
         <div className="space-y-2">{children}</div>
       )}
@@ -160,7 +190,10 @@ function EscalationRow({
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/contracts/${escalation.contract_id}`} className="text-sm font-medium hover:underline">
+            <Link
+              href={`/contracts/${escalation.contract_id}`}
+              className="text-sm font-medium hover:underline"
+            >
               {shortId(escalation.contract_id)} · {escalation.customer_name}
             </Link>
             {breached ? (
@@ -177,7 +210,8 @@ function EscalationRow({
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            raised {formatDateTime(escalation.raised_at)} · SLA {formatDateTime(escalation.sla_deadline)} ·{" "}
+            raised {formatDateTime(escalation.raised_at)} · SLA{" "}
+            {formatDateTime(escalation.sla_deadline)} ·{" "}
             {escalation.assigned_to ? `assigned: ${escalation.assigned_to}` : "unassigned"}
           </p>
           <p className="text-xs text-muted-foreground">{escalation.last_activity}</p>
@@ -188,7 +222,12 @@ function EscalationRow({
 
         {!resolved ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={onAssign} disabled={busy || escalation.assigned_to === "me@acme.test"}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onAssign}
+              disabled={busy || escalation.assigned_to === "me@acme.test"}
+            >
               <UserPlus className="h-3.5 w-3.5" aria-hidden />
               {escalation.assigned_to === "me@acme.test" ? "Assigned to me" : "Assign to me"}
             </Button>

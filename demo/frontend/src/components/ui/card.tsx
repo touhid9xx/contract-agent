@@ -7,7 +7,16 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 }
 
 export function CardHeader({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3", className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function CardTitle({ children, className }: { children: ReactNode; className?: string }) {

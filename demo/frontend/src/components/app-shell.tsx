@@ -54,7 +54,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
-        target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
 
       if (event.key === "Escape") {
         setShortcutsOpen(false);
@@ -142,7 +143,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                  active ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  active
+                    ? "bg-accent font-medium text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <Icon className="h-4 w-4" aria-hidden />
@@ -159,7 +162,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             href="/"
             className={cn(
               "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-              pathname === "/" ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              pathname === "/"
+                ? "bg-accent font-medium text-accent-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             <Workflow className="h-4 w-4" aria-hidden />
@@ -187,7 +192,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
 
           <form onSubmit={submitSearch} className="relative flex-1 sm:max-w-md">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
             <input
               ref={searchRef}
               value={query}
@@ -212,7 +220,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-[10px] font-semibold text-accent-foreground">
                 DA
               </span>
-              <span className="hidden text-xs text-muted-foreground sm:inline">admin@acme.test</span>
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                admin@acme.test
+              </span>
             </div>
           </div>
         </header>
@@ -256,7 +266,12 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Keyboard shortcuts</h2>
-          <button type="button" onClick={onClose} aria-label="Close shortcuts" className="rounded p-1 hover:bg-muted">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close shortcuts"
+            className="rounded p-1 hover:bg-muted"
+          >
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>

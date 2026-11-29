@@ -39,7 +39,13 @@ const RISKS = [
   { value: "high", label: "High" },
 ];
 
-const KANBAN_COLUMNS: ContractStatus[] = ["review", "active", "reminder_sent", "responded", "escalated"];
+const KANBAN_COLUMNS: ContractStatus[] = [
+  "review",
+  "active",
+  "reminder_sent",
+  "responded",
+  "escalated",
+];
 
 export function ContractsClient() {
   const router = useRouter();
@@ -72,7 +78,8 @@ export function ContractsClient() {
   });
 
   const items = query.data?.items ?? [];
-  const activeFilters = [status, channel, risk].filter((value) => value !== "all").length + (search.trim() ? 1 : 0);
+  const activeFilters =
+    [status, channel, risk].filter((value) => value !== "all").length + (search.trim() ? 1 : 0);
 
   const onSearchSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -103,7 +110,10 @@ export function ContractsClient() {
           <FilterSelect label="Risk" value={risk} onChange={setRisk} options={RISKS} />
 
           <form onSubmit={onSearchSubmit} className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search
+              className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -117,14 +127,20 @@ export function ContractsClient() {
             <ViewToggle active={view === "list"} onClick={() => setView("list")} label="List view">
               <List className="h-3.5 w-3.5" aria-hidden />
             </ViewToggle>
-            <ViewToggle active={view === "kanban"} onClick={() => setView("kanban")} label="Kanban view">
+            <ViewToggle
+              active={view === "kanban"}
+              onClick={() => setView("kanban")}
+              label="Kanban view"
+            >
               <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
             </ViewToggle>
           </div>
         </div>
         <p className="text-[11px] text-muted-foreground">
-          {activeFilters > 0 ? `${activeFilters} filter${activeFilters > 1 ? "s" : ""} active · ` : ""}all rows are
-          fictional fixture data.
+          {activeFilters > 0
+            ? `${activeFilters} filter${activeFilters > 1 ? "s" : ""} active · `
+            : ""}
+          all rows are fictional fixture data.
         </p>
       </Card>
 
@@ -161,14 +177,21 @@ export function ContractsClient() {
                 {items.map((contract) => (
                   <tr key={contract.id} className="border-b last:border-0 hover:bg-muted/60">
                     <td className="px-3 py-2">
-                      <Link href={`/contracts/${contract.id}`} className="font-medium text-primary hover:underline">
+                      <Link
+                        href={`/contracts/${contract.id}`}
+                        className="font-medium text-primary hover:underline"
+                      >
                         {shortId(contract.id)}
                       </Link>
                     </td>
                     <td className="px-3 py-2">{contract.customer_name}</td>
-                    <td className="px-3 py-2 tabular-nums text-muted-foreground">{formatDate(contract.end_date)}</td>
+                    <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                      {formatDate(contract.end_date)}
+                    </td>
                     <td className="px-3 py-2 tabular-nums">{contract.days_to_expiry}</td>
-                    <td className="px-3 py-2 capitalize text-muted-foreground">{contract.channel ?? "—"}</td>
+                    <td className="px-3 py-2 capitalize text-muted-foreground">
+                      {contract.channel ?? "—"}
+                    </td>
                     <td className="px-3 py-2">
                       <StatusBadge status={contract.status} />
                     </td>
@@ -199,9 +222,13 @@ export function ContractsClient() {
                 </div>
                 <div className="flex-1 space-y-2 p-2">
                   {columnItems.length === 0 ? (
-                    <p className="px-1 py-4 text-center text-xs text-muted-foreground">None on this page</p>
+                    <p className="px-1 py-4 text-center text-xs text-muted-foreground">
+                      None on this page
+                    </p>
                   ) : (
-                    columnItems.map((contract) => <KanbanCard key={contract.id} contract={contract} />)
+                    columnItems.map((contract) => (
+                      <KanbanCard key={contract.id} contract={contract} />
+                    ))
                   )}
                 </div>
               </Card>
@@ -211,7 +238,11 @@ export function ContractsClient() {
       )}
 
       {query.data && query.data.page_count > 1 ? (
-        <Pagination page={page} pageCount={Math.min(query.data.page_count, 128)} onChange={setPage} />
+        <Pagination
+          page={page}
+          pageCount={Math.min(query.data.page_count, 128)}
+          onChange={setPage}
+        />
       ) : null}
     </div>
   );
@@ -293,7 +324,15 @@ function KanbanCard({ contract }: { contract: Contract }) {
   );
 }
 
-function Pagination({ page, pageCount, onChange }: { page: number; pageCount: number; onChange: (page: number) => void }) {
+function Pagination({
+  page,
+  pageCount,
+  onChange,
+}: {
+  page: number;
+  pageCount: number;
+  onChange: (page: number) => void;
+}) {
   return (
     <div className="flex items-center justify-center gap-2 text-xs">
       <button

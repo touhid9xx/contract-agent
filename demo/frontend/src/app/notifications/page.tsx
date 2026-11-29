@@ -64,7 +64,11 @@ export default function NotificationsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Notifications"
-        description={query.data ? `${query.data.count} dispatch attempts` : "Every send attempt across all channels."}
+        description={
+          query.data
+            ? `${query.data.count} dispatch attempts`
+            : "Every send attempt across all channels."
+        }
         actions={<MockedBadge />}
       />
 
@@ -93,7 +97,9 @@ export default function NotificationsPage() {
             </option>
           ))}
         </select>
-        <p className="ml-auto text-[11px] text-muted-foreground">Daily-scan scheduler · never delayed-60-day messages</p>
+        <p className="ml-auto text-[11px] text-muted-foreground">
+          Daily-scan scheduler · never delayed-60-day messages
+        </p>
       </Card>
 
       {query.isError ? (
@@ -103,7 +109,10 @@ export default function NotificationsPage() {
           <SkeletonRows rows={6} />
         </Card>
       ) : items.length === 0 ? (
-        <EmptyState title="No notifications match these filters" description="Clear a filter to see dispatch attempts." />
+        <EmptyState
+          title="No notifications match these filters"
+          description="Clear a filter to see dispatch attempts."
+        />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
@@ -125,19 +134,36 @@ export default function NotificationsPage() {
                   <tr key={item.id} className="border-b last:border-0 hover:bg-muted/60">
                     <td className="px-3 py-2 capitalize">{item.channel}</td>
                     <td className="px-3 py-2">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium capitalize", statusTone[item.status])}>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
+                          statusTone[item.status],
+                        )}
+                      >
                         {item.status}
                       </span>
                     </td>
-                    <td className="px-3 py-2 tabular-nums text-muted-foreground">{formatDateTime(item.sent_at)}</td>
+                    <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                      {formatDateTime(item.sent_at)}
+                    </td>
                     <td className="px-3 py-2">
-                      <Link href={`/contracts/${item.contract_id}`} className="text-primary hover:underline">
+                      <Link
+                        href={`/contracts/${item.contract_id}`}
+                        className="text-primary hover:underline"
+                      >
                         {shortId(item.contract_id)}
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">{item.template}</td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{item.idempotency_key}</td>
-                    <td className={cn("px-3 py-2 tabular-nums", item.retry_count > 0 && "text-warning")}>
+                    <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">
+                      {item.idempotency_key}
+                    </td>
+                    <td
+                      className={cn(
+                        "px-3 py-2 tabular-nums",
+                        item.retry_count > 0 && "text-warning",
+                      )}
+                    >
                       {item.retry_count}/{item.retry_max}
                     </td>
                     <td className="px-3 py-2 text-right">

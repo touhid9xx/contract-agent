@@ -55,10 +55,12 @@ export default function LandingPage() {
           <Workflow className="h-6 w-6 text-primary" aria-hidden />
           <MockedBadge />
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Contract Expiry Notification Agent</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          Contract Expiry Notification Agent
+        </h1>
         <p className="mx-auto max-w-xl text-sm text-muted-foreground">
-          Interactive Phase 0 demo. Every screen, number and event below is simulated fixture data — no database,
-          Kafka, Ollama, email, SMS or voice provider is contacted.
+          Interactive Phase 0 demo. Every screen, number and event below is simulated fixture data —
+          no database, Kafka, Ollama, email, SMS or voice provider is contacted.
         </p>
       </header>
 
@@ -67,7 +69,9 @@ export default function LandingPage() {
         <ol className="space-y-2">
           {FLOW.map((step, index) => (
             <li key={step.title}>
-              <div className={`flex items-start gap-3 rounded-lg border ${step.tone} bg-card px-3 py-2.5`}>
+              <div
+                className={`flex items-start gap-3 rounded-lg border ${step.tone} bg-card px-3 py-2.5`}
+              >
                 <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold">
                   {index + 1}
                 </span>
@@ -96,7 +100,9 @@ export default function LandingPage() {
             <Workflow className="h-5 w-5 text-primary" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Open the dashboard</p>
-              <p className="text-xs text-muted-foreground">Portfolio counts, reminder windows, activity.</p>
+              <p className="text-xs text-muted-foreground">
+                Portfolio counts, reminder windows, activity.
+              </p>
             </div>
             <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden />
           </Card>
@@ -119,9 +125,10 @@ export default function LandingPage() {
           Demo walkthrough
         </h2>
         <p className="text-xs text-muted-foreground">
-          The six story contracts cover the full lifecycle — fresh upload → low-confidence review → agent email →
-          agent SMS → voice + voicemail detection → escalation after two weeks. See{" "}
-          <code className="rounded bg-muted px-1 py-0.5">DEMO.md</code> for the screen-to-milestone map.
+          The six story contracts cover the full lifecycle — fresh upload → low-confidence review →
+          agent email → agent SMS → voice + voicemail detection → escalation after two weeks. See{" "}
+          <code className="rounded bg-muted px-1 py-0.5">DEMO.md</code> for the screen-to-milestone
+          map.
         </p>
       </Card>
     </div>

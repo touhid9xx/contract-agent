@@ -383,8 +383,10 @@ jobs:
   # A separate app with its own lockfile. The `demo-frontend-typecheck` hook was
   # added because nothing checked this tree at all until its fixtures had already
   # drifted from the real wire shape; the same drift is possible on a fork.
+  # Prettier joined it in D10-168, once D10-167 had given the sibling app a
+  # format gate the demo was still without.
   demo-frontend:
-    name: demo frontend (typecheck)
+    name: demo frontend (typecheck, prettier)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -403,6 +405,12 @@ jobs:
 
       - name: typecheck
         run: npm run typecheck
+
+      # Equivalent of the `demo-frontend-prettier` hook, and of `format:check`
+      # in the frontend job: check only, so a drifted file reports itself rather
+      # than being silently repaired by the runner (D10-168).
+      - name: prettier
+        run: npm run format:check
 
   # ------------------------------------------------------------------ hygiene
   # The cheap file-shape hooks, plus `gitleaks` — which is bound to the `manual`

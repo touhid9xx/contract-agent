@@ -12789,9 +12789,62 @@ passed while leaving a reformatted file behind it.
 **Limits.** The 23 files are reformatted in the same commit that adds the gate, which is what makes
 the gate green on arrival but also makes this the one commit where `git blame` for a line in those
 files points at a style change; splitting it would leave the gate red for a commit, which is worse.
-`demo/frontend/` remains ungated: it has neither a prettier dependency nor a config, and it is a
-shipped Phase 0 deliverable rather than a scratch demo, so the same argument applies to it — it is
-simply not made here. And the version is whatever `package-lock.json` resolves inside `^3.4.2`, so
-an `npm update` that bumps prettier can reformat files again; the gate then fails on the bump rather
-than letting the drift in, which is the intended behaviour but does mean a dependency bump can
-arrive with a wide diff.
+`demo/frontend/` was left ungated here, on the reasoning that the argument applied to it too and was
+simply not being made; that was a deferral rather than a decision, and `D10-168` closes it. And the
+version is whatever `package-lock.json` resolves inside `^3.4.2`, so an `npm update` that bumps
+prettier can reformat files again; the gate then fails on the bump rather than letting the drift in,
+which is the intended behaviour but does mean a dependency bump can arrive with a wide diff.
+
+### D10-168 — The gate the second Next.js app was never held to
+
+`D10-167` closed by naming what it had not done: *`demo/frontend/` remains ungated: it has neither a
+prettier dependency nor a config, and it is a shipped Phase 0 deliverable rather than a scratch
+demo, so the same argument applies to it — it is simply not made here.* That was the shortest honest
+sentence available at the time and it was still a deferral wearing a decision's clothes. The demo is
+not a scratch app: it is the Phase 0 deliverable the gate was signed on, it has its own run
+instructions and its own fixtures, and an argument that applies to a shipped app does not stop
+applying because acting on it means a second hook.
+
+**The mechanism was silent, and the numbers say why.** Prettier resolves its configuration by
+walking up from the file it is about to format. `frontend/.prettierrc` is not an ancestor of
+`demo/frontend`, and there is no repository-root config, so a `prettier` run inside the demo had no
+house style to find: it would have formatted to Prettier's defaults. Measured rather than assumed —
+the same input, `src/lib/api.ts`, formatted with the demo's config unreachable, gives 185 lines at a
+widest line of 79, where this repo's config gives 149 lines at 100. Sixteen files had drifted:
+fifteen sources and `tsconfig.json`. Both typechecks stayed green throughout, because formatting is
+not a type.
+
+**Why the demo carries its own config instead of borrowing the sibling's.** The two apps are
+separate npm packages with separate lockfiles, and `frontend/.prettierrc` governs only what sits
+beneath `frontend/`. Copying the six keys is therefore not duplication that could be factored away —
+it is the only way to hold the demo to the same style, and it keeps the value local, where a config
+added at the repository root later cannot silently govern whichever tree happens to sit under it.
+`demo/frontend/.prettierignore` is copied for the same reason and excludes the same generated paths
+— `next-env.d.ts`, `.next/`, `out/`, `next.config.ts.timestamp-*` — plus `package-lock.json`, which
+npm owns.
+
+**The three call sites are the demo's own.** `demo/frontend/package.json` gains `format`,
+`format:check` and a `prettier` devDependency; a `demo-frontend-prettier` hook runs
+`node scripts/run-frontend-check.mjs format:check demo/frontend`, reusing the bridge `D10-167`
+extended and passing the project directory, because that bridge defaults to `frontend` and a hook
+that forgot the second argument would pass while never looking at the demo; and the `demo-frontend`
+CI job gains a `prettier` step beside `typecheck`, check-only, under the renamed job
+`demo frontend (typecheck, prettier)`. No new runner and no new script: the demo was missing a gate,
+not a mechanism.
+
+**What gated it.** `npm run format:check` exits 0 over the directory and the
+`demo-frontend-prettier` hook passes under `--all-files`. `typecheck` and `next build` are clean,
+and the gate still passes *after* `next build` regenerated `next-env.d.ts` and wrote `.next/`, which
+is the one ordering a CI step can get wrong. The gate was falsified end to end by
+`.agent-cache/falsify_demo_prettier_gate.py`: drift appended to `src/lib/utils.ts` makes the bridge
+exit 1 and name that file, the file is restored to a byte-identical `sha256`, and the gate returns
+to 0. The ignore file was falsified separately — with `.prettierignore` moved aside the gate fails
+and names `next-env.d.ts` — so it is load-bearing rather than decoration.
+
+**Limits.** The sixteen files are reformatted in the commit that adds the gate, so `git blame` for
+those lines points at a style change; the same trade `D10-167` made, for the same reason. The two
+`.prettierrc` files can now diverge, because nothing checks that the demo and the app agree on
+`printWidth` — a change to one and not the other is possible and silent. The demo still has no
+`eslint` config, so this gate covers formatting only; `scripts/run-frontend-check.mjs` accepts
+`lint`, but there is nothing for it to read. And the version is whatever `^3.4.2` resolves through
+the demo's own lockfile, so an `npm update` can arrive with a wide diff.

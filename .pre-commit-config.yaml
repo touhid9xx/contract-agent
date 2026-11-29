@@ -155,3 +155,15 @@ repos:
         language: system
         files: ^demo/frontend/.*\.(ts|tsx)$
         pass_filenames: false
+
+      # Prettier needs no eslint config to have an opinion, so the demo gets the
+      # half of D10-167 it was still missing. Sixteen files had drifted from the
+      # style its sibling app is held to while both typechecks stayed green
+      # (D10-168). The filter is the whole project directory for the same reason
+      # as `frontend-prettier`: prettier decides for itself what it formats.
+      - id: demo-frontend-prettier
+        name: demo frontend prettier
+        entry: node scripts/run-frontend-check.mjs format:check demo/frontend
+        language: system
+        files: ^demo/frontend/
+        pass_filenames: false
