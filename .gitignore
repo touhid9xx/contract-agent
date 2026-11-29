@@ -20,6 +20,10 @@ data/
 .env
 .env.local
 .env.*.local
+# A deployment's own Alertmanager receiver. The shipped `ops/alertmanager/` is a placeholder
+# on purpose; a real one names a real mailbox and a real relay, which is not this repo's to
+# publish — the same reason `.env` is not here.
+ops/alertmanager.local/
 
 # Tooling / OS
 .agent-cache/

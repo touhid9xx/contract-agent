@@ -598,7 +598,13 @@ services:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
     volumes:
-      - ./ops/alertmanager:/etc/alertmanager:ro
+      # Which directory holds the receiver's config. A variable because Alertmanager has no
+      # environment expansion — measured on the pinned v0.27.0, neither `--config.expand-env`
+      # nor `${VAR}` inside the file — so a deployment that wants the rule mail at a real
+      # address cannot say so in `.env` the way every other mail setting does. It copies the
+      # shipped directory to a gitignored one and repoints this instead. Unset, the shipped
+      # placeholders are mounted and the local stack behaves exactly as before.
+      - ${ALERTMANAGER_CONF_DIR:-./ops/alertmanager}:/etc/alertmanager:ro
     ports:
       # Loopback only, and not decoration: Alertmanager accepts unauthenticated posts on
       # `/api/v2/alerts` on this interface, so publishing it would be an open endpoint that

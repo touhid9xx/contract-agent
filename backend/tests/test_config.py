@@ -1566,3 +1566,72 @@ def test_the_frontend_image_is_built_to_be_reachable_and_hydrated() -> None:
         "Dockerfile.frontend never copies `.next/static`: the standalone tree does not "
         "contain it, so every page would serve HTML whose scripts all 404"
     )
+
+
+# --- the receiver's mailbox belongs to the deployment, not to the tree -------
+
+#: The directory Compose mounts as Alertmanager's config when nothing overrides it —
+#: the shipped placeholders, and the one `amtool check-config` validates in CI.
+SHIPPED_RECEIVER = ROOT / "ops" / "alertmanager"
+
+#: The `alertmanager` volume line, verbatim. Restated because the subject of that guard
+#: is that this is *not* a literal path: an edit writing `./ops/alertmanager` back in
+#: would satisfy every other test in this file and lose the property in silence.
+RECEIVER_MOUNT = "- ${ALERTMANAGER_CONF_DIR:-./ops/alertmanager}:/etc/alertmanager:ro"
+
+
+def test_the_receiver_config_directory_is_chosen_by_the_deployment() -> None:
+    """Where the alert mail goes has to be answerable outside the repository.
+
+    Alertmanager has no environment expansion — measured on the pinned ``v0.27.0``,
+    neither ``--config.expand-env`` nor ``${VAR}`` inside the file — so the address a
+    Prometheus alert is mailed to is whichever file is mounted at
+    ``/etc/alertmanager``. Mounting the shipped directory by a literal path therefore
+    makes the operator's mailbox a *repository constant*: the one setting in this
+    stack a deployer can only change by editing a tracked file, and the only one whose
+    value would show up in a diff.
+
+    ``ALERTMANAGER_CONF_DIR`` with the shipped directory as its default keeps both
+    halves: a clone runs exactly what CI validates, and a deployment copies that
+    directory somewhere gitignored and repoints the variable. The default is asserted
+    as part of the line rather than separately, because a variable that defaulted
+    anywhere else would make `docker compose up` mount a directory the tree does not
+    have — a stack that starts and delivers no mail at all.
+    """
+    services = _compose_services()
+    assert "alertmanager" in services, (
+        "docker-compose.yml defines no `alertmanager` service: `EscalationEmailFailed` "
+        "then fires into an empty `ALERTS` and nobody is told (D10-116)"
+    )
+
+    mounts = [line.strip() for line in services["alertmanager"] if ":/etc/alertmanager" in line]
+    assert mounts == [RECEIVER_MOUNT], (
+        f"the alertmanager service mounts {mounts}, not [{RECEIVER_MOUNT!r}]: the "
+        "recipient of the alert mail becomes a repository constant, and Alertmanager "
+        "cannot be told a new one from `.env`"
+    )
+
+
+def test_the_shipped_receiver_names_no_mailbox_that_can_receive_mail() -> None:
+    """The default config is committed, so its addresses have to be unreachable ones.
+
+    This file is mounted by default and validated in CI, which makes it the one place
+    in the repository where a real address would be both committed and exercised on
+    every run. RFC 2606 reserves `.invalid` precisely for it: a deployment that
+    forgets to repoint the directory fails visibly at the relay instead of quietly
+    claiming a domain that belongs to somebody else — and no operator's personal
+    mailbox is ever a line in a public diff.
+    """
+    text = (SHIPPED_RECEIVER / "alertmanager.yml").read_text(encoding="utf-8")
+    addresses = re.findall(r"^\s*(?:-\s*)?(?:smtp_from|to):\s*'([^']+)'\s*$", text, re.MULTILINE)
+    assert len(addresses) == 2, (
+        f"expected the sender and the one recipient in ops/alertmanager, found "
+        f"{addresses!r}: has the receiver grown another mail path?"
+    )
+
+    reachable = [address for address in addresses if not address.endswith(".invalid")]
+    assert reachable == [], (
+        f"ops/alertmanager/alertmanager.yml names {reachable}, which can receive mail: "
+        "that directory is committed and mounted by default, so a deployment's address "
+        "belongs in `ALERTMANAGER_CONF_DIR`, not here"
+    )
