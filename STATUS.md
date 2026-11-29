@@ -9947,6 +9947,51 @@ make of them: two identical configs can still be broken identically.
 | Silent direction | `src/**` in one ignore file: format gate still 0, guard fails |
 | Not covered | tests — the demo has no test runner at all |
 
+### D10-170 — Both apps typecheck under the same rules
+
+**The fourth copy had drifted, and the guard `D10-169` added did not cover it.**
+`demo/frontend/tsconfig.json` was missing `"noUncheckedIndexedAccess": true` and the `**/*.mts`
+include glob that `frontend/tsconfig.json` carries, so the demo's `typecheck` ran under a weaker
+rule than the app's over the same source, both green. Reformatting that file — `D10-168` did, and
+named it — is not the same as reading it.
+
+**Closing it cost nothing, measured before the edit.** `npx tsc --noEmit --noUncheckedIndexedAccess`
+in `demo/frontend` already exited 0 on the tree `D10-169` left, so the flag went into the config and
+only the config changed. `postcss.config.mjs` was already identical bytes in both trees and had
+never been compared; it is compared now.
+
+**A config is only half of what a gate means**, so the six packages that read these copies —
+`eslint`, `typescript-eslint`, `@next/eslint-plugin-next`, `prettier`, `typescript` and
+`@tailwindcss/postcss` — must declare the same range in both `package.json` files, and the test
+refuses when one of them is missing from either app rather than comparing only what both happen to
+declare.
+
+**What gated it.** `backend/tests/test_frontend_config.py` now holds six tests, up from three, and
+five planted drifts were each caught by the one that owns them, restored byte-identically by
+`sha256`: the index flag removed, an include glob dropped, the Tailwind plugin name edited, the demo
+pinned to an older Prettier major, and `eslint` deleted from the demo's `package.json`. Both apps'
+`tsc --noEmit` and the ledger check are clean.
+
+**Limits.** Ranges are compared, not resolved versions — separate lockfiles can land two identical
+carets on different patches. `next.config.ts` is excluded on purpose: the demo proxies to port 8000
+where the app reads `API_PROXY_URL`, so equality would be a bug. The list of copies is hand-written
+in both the tests and `TOOLCHAIN`, so a new shared config stays ungated until somebody adds it. And
+the demo still has no test runner, so this covers the rules its code is checked by and still says
+nothing about what the code does.
+
+| `postcss.config.mjs` | identical bytes in both trees, compared for the first time |
+| `tsconfig.json` | now equal JSON — the demo lacked `noUncheckedIndexedAccess` |
+| The drift | the demo typechecked without the app's index rule all along |
+| Cost of closing it | none: the stricter flag already exited 0 on the demo |
+| Toolchain, rule | `eslint`, `typescript-eslint`, `@next/eslint-plugin-next` |
+| Toolchain, format | `prettier`, `typescript`, `@tailwindcss/postcss` |
+| Toolchain rule | same declared range in both, and refused if either app lacks one |
+| Guard | `backend/tests/test_frontend_config.py` — three tests became six |
+| Guard falsified | 5 plants: index flag, include glob, plugin name, Prettier major, eslint |
+| Not compared | `next.config.ts` — the demo proxies to 8000, equality would be a bug |
+| Not covered | resolved versions (separate lockfiles); tests — the demo has none |
+| Not covered | the list of copies is hand-written in both places |
+
 ## Non-negotiable reminders
 
 - No low-confidence field may reach the notification pipeline.

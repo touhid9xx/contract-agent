@@ -12929,3 +12929,58 @@ nothing about them changes at runtime — the imports on both sides of the hoist
 dead import binds a name nothing reads. And the drift guard compares the config files, not what the
 tools make of them: two identical configs can still be broken identically, and only running both
 gates in both trees, which the hooks do, would say otherwise.
+
+### D10-170 — Both apps typecheck under the same rules
+
+`D10-169` closed on a limit: *the drift guard compares the config files, not what the tools make of
+them: two identical configs can still be broken identically, and only running both gates in both
+trees, which the hooks do, would say otherwise.* Following that sentence to its end first asks which
+files are copies at all. The guard compared three: `.prettierrc`, `eslint.config.mjs` and
+`.prettierignore`. Two more are copied between the two apps and were compared nowhere —
+`tsconfig.json`, which decides what `tsc --noEmit` reads and under which rules, and
+`postcss.config.mjs`, which decides how Tailwind compiles.
+
+**The fourth copy had already drifted.** `frontend/tsconfig.json` sets
+`"noUncheckedIndexedAccess": true` and includes `**/*.mts`; `demo/frontend/tsconfig.json` did
+neither. So the two typecheck gates were not the same gate: the app's ran under a flag that makes
+every array element and every dictionary lookup a possibly-undefined value, and the demo's did not —
+over the same source, with both badges green. Neither gate could notice, because each one reads the
+file it is given. `D10-168` reformatted that file and named it in its drift list of sixteen;
+reformatting is not reading.
+
+**Closing it was free, and that is measured rather than hoped.**
+`npx tsc --noEmit --noUncheckedIndexedAccess` in `demo/frontend`, run *before* the flag was written
+into the file, exits 0 on the tree `D10-169` left: the demo already satisfied the rule and had
+simply never been held to it. The flag went into the file, `npx tsc --noEmit` exits 0 with the rule
+now coming from the config rather than from a command line, and no source line changed. The include
+glob came with it, for the reason it exists in the app.
+
+**A config means what its reader makes of it.** The same `.prettierrc` read by Prettier 2 and
+Prettier 3 formats two ways — `trailingComma` moved from `es5` to `all` — and an identical
+`eslint.config.mjs` run by ESLint 8 and ESLint 9 does not describe the same rules. So the guard now
+compares the declared ranges of the six packages that read these copies: `eslint`,
+`typescript-eslint`, `@next/eslint-plugin-next`, `prettier`, `typescript` and
+`@tailwindcss/postcss`. It refuses when a package is declared in only one app rather than comparing
+the intersection of the two files, because deleting a dependency is the direction an intersection
+check would silently accept.
+
+**What gated it.** `backend/tests/test_frontend_config.py` goes from three tests to six.
+`test_both_apps_typecheck_under_the_same_compiler_options` compares the two `tsconfig.json` files as
+parsed JSON, `test_both_apps_compile_tailwind_by_the_same_rules` compares the two
+`postcss.config.mjs` files as text, and `test_both_apps_run_their_configs_under_the_same_toolchain`
+compares the six ranges. The compiler-option test flattens each document to dotted paths and names
+the ones that disagree — `compilerOptions.noUncheckedIndexedAccess`, `include[3]` — because a test
+that fails by printing two whole objects is a test somebody deletes. All five new assertions were
+falsified by `.agent-cache/falsify_d170.py`, each caught, each restored byte-identically by `sha256`
+across six watched files: the demo's stricter index flag removed, one include glob dropped, the
+Tailwind plugin name edited, the demo pinned to an older Prettier major, and `eslint` deleted from
+the demo's `package.json`.
+
+**Limits.** These are declared ranges, not resolved versions: each app carries its own lockfile, so
+two identical carets can land on different patch releases and the guard would not know. Running both
+gates in both trees is what covers that, and it is what the hooks do. `next.config.ts` is
+deliberately not compared, because the demo proxies to port 8000 while the app reads `API_PROXY_URL`
+— equality there would be a bug rather than a rule. And the list of copies is written by hand in two
+places, the file names in the tests and the package names in `TOOLCHAIN`, so a sixth config added to
+both apps tomorrow stays ungated until somebody adds it; nothing in this repository enumerates which
+files are duplicated.
