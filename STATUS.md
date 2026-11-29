@@ -9988,6 +9988,7 @@ nothing about what the code does.
 | Toolchain rule | same declared range in both, and refused if either app lacks one |
 | Guard | `backend/tests/test_frontend_config.py` — three tests became six |
 | Guard falsified | 5 plants: index flag, include glob, plugin name, Prettier major, eslint |
+| CI | run 46284238014 on `f40c860` — ten jobs green, step 5 `typecheck` and `pytest` succeeded |
 | Not compared | `next.config.ts` — the demo proxies to 8000, equality would be a bug |
 | Not covered | resolved versions (separate lockfiles); tests — the demo has none |
 | Not covered | the list of copies is hand-written in both places |

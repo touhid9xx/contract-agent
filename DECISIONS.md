@@ -12974,7 +12974,10 @@ that fails by printing two whole objects is a test somebody deletes. All five ne
 falsified by `.agent-cache/falsify_d170.py`, each caught, each restored byte-identically by `sha256`
 across six watched files: the demo's stricter index flag removed, one include glob dropped, the
 Tailwind plugin name edited, the demo pinned to an older Prettier major, and `eslint` deleted from
-the demo's `package.json`.
+the demo's `package.json`. The commit that carried it, `f40c860`, ran both on a clean runner as CI
+run `46284238014` — ten jobs green, and inside `demo frontend (typecheck, eslint, prettier)` step 5
+is named `typecheck` and succeeded, with the guard collected by step 5 `pytest` of
+`backend tests (pytest, sqlite)`.
 
 **Limits.** These are declared ranges, not resolved versions: each app carries its own lockfile, so
 two identical carets can land on different patch releases and the guard would not know. Running both
