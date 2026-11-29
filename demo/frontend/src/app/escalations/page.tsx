@@ -6,7 +6,7 @@ import Link from "next/link";
 
 import { MockedBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageHeader, SkeletonRows } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import type { Escalation } from "@/lib/types";

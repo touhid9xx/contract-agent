@@ -15,7 +15,7 @@ import type { ReviewItem } from "@/lib/types";
 import { useToast } from "@/lib/toast";
 import { formatDate, shortId } from "@/lib/utils";
 
-type Action = "accept" | "reject" | "mark_unreadable";
+type Action = "accept" | "reject" | "mark_unreadable" | "edit";
 
 export default function ReviewQueuePage() {
   const queryClient = useQueryClient();
@@ -31,7 +31,7 @@ export default function ReviewQueuePage() {
       version,
     }: {
       id: string;
-      action: "accept" | "reject" | "mark_unreadable" | "edit";
+      action: Action;
       value?: string;
       version: number;
     }) => api.reviewField(id, { action, value, version }),
@@ -129,7 +129,7 @@ function ReviewCard({
 }: {
   item: ReviewItem;
   busy: boolean;
-  onAction: (action: "accept" | "reject" | "mark_unreadable" | "edit", value?: string) => void;
+  onAction: (action: Action, value?: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.value);

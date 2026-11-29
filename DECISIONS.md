@@ -12847,8 +12847,82 @@ it, `57d7079`, ran it on a clean runner as CI run `46253794697`: ten jobs green,
 
 **Limits.** The sixteen files are reformatted in the commit that adds the gate, so `git blame` for
 those lines points at a style change; the same trade `D10-167` made, for the same reason. The two
-`.prettierrc` files can now diverge, because nothing checks that the demo and the app agree on
-`printWidth` — a change to one and not the other is possible and silent. The demo still has no
-`eslint` config, so this gate covers formatting only; `scripts/run-frontend-check.mjs` accepts
-`lint`, but there is nothing for it to read. And the version is whatever `^3.4.2` resolves through
-the demo's own lockfile, so an `npm update` can arrive with a wide diff.
+`.prettierrc` files could diverge and the demo still had no `eslint` config, which was two gaps in
+one paragraph; `D10-169` closes both, with a drift guard neither gate can run and a linter that
+found 24 errors on its first run. And the version is whatever `^3.4.2` resolves through the demo's
+own lockfile, so an `npm update` can arrive with a wide diff.
+
+### D10-169 — The demo is linted, and the two copies are compared
+
+`D10-168` closed by naming two things it had not done, in one paragraph. The first was that *the
+demo still has no `eslint` config, so this gate covers formatting only;
+`scripts/run-frontend-check.mjs` accepts `lint`, but there is nothing for it to read.* The bridge
+has accepted `lint` since `D10-167` wrote it, and a hook that could have been written on the same
+day the demo got its format gate was not written. So the second app was held to a style and to no
+rule at all about the code inside it — the one arrangement where a lint failure is impossible
+because no linter is looking.
+
+**The config is a copy and the first run found 24 errors.** `demo/frontend/eslint.config.mjs` is
+`frontend/eslint.config.mjs` byte for byte, so the two apps answer to the same rules rather than to
+two interpretations of the same rules. Linted against the tree `HEAD` left, the demo produces 21
+`@typescript-eslint/consistent-type-imports` errors and 3 `@typescript-eslint/no-unused-vars`
+errors. That breakdown is measured rather than remembered:
+`.agent-cache/measure_d169_lint_defects.py` writes the `HEAD` blob of each edited file back over the
+working copy, runs the hook's own entry, tallies `eslint --format json`, and restores every file
+with a `sha256` it asserts. Both typechecks stayed green through the whole of Phase 0, because a
+dead import is not a type error and an inline `import("./types").X` annotation typechecks exactly as
+well as a hoisted `import type`.
+
+**What the 24 were.** The 21 were mechanical: `src/lib/api.ts` annotated every return type as
+`import("./types").Contract` and so on, twenty-one times, and the fix is one hoisted
+`import type { … } from "./types"`. The 3 were dead names: `CardHeader` and `CardTitle` imported
+into `src/app/escalations/page.tsx` and never rendered, and in `src/app/review/page.tsx` a local
+`Action` union that was declared and then ignored while two call sites spelled the same four
+literals out inline. That one is the only edit here with an argument behind it — the type now has
+the call sites it was written for, which is what the compiler needed to be told. The three
+devDependencies are pinned to the ranges the app declares (`@next/eslint-plugin-next` `^16.0.0`,
+`eslint` `^9.18.0`, `typescript-eslint` `^8.20.0`) rather than to whatever the registry offered on
+the day, so the two `package.json` files agree on the ranges as well as on the rules.
+
+**The other named limit needed a comparison neither gate can make.** `D10-168` also recorded that
+*the two `.prettierrc` files can now diverge, because nothing checks that the demo and the app agree
+on `printWidth` — a change to one and not the other is possible and silent.* Still true of the
+gates: `prettier --check .` inside one app resolves one config and never sees the other.
+`backend/tests/test_frontend_config.py` compares them from outside both, which is where this
+repository already keeps this kind of guard — `test_frontend_routes.py` compares the browser's paths
+with the API's route table and `test_grafana_provisioning.py` compares the dashboards with the
+metric registry, and in both cases the job that owns either side is the one that cannot see the
+other. It asserts three things: the two `.prettierrc` files are equal JSON, the two
+`eslint.config.mjs` files are equal text, and the two `.prettierignore` files carry the same
+patterns.
+
+**Why the ignore file is compared as rules and the other two as files.** The demo's
+`.prettierignore` carries comment paragraphs explaining why it has its own copy, and those are not
+rules, so byte equality there would refuse on a comment. The rule sets are compared instead because
+that is where the silent direction lies: a pattern *removed* from an ignore file makes the gate fail
+loudly on the next run, which is what `D10-168`'s falsification demonstrated, but a pattern *added*
+switches the gate off for a whole tree and leaves every other check green and satisfied. Adding
+`src/**` to one copy is a one-line way to stop checking the entire app while the badge stays green,
+and until this test existed nothing in the repository could notice.
+
+**What gated it.** `node scripts/run-frontend-check.mjs lint demo/frontend` exits 0 and
+`format:check` is unchanged, so the 21 rewritten annotations reformat cleanly; the
+`demo-frontend-eslint` hook passes under `--all-files`; and the `demo-frontend` CI job gains an
+`eslint` step beside `typecheck` and `prettier`, check-only, under the renamed job
+`demo frontend (typecheck, eslint, prettier)`, because the rule that matters is the one `D10-46` set
+for every other gate: a runner reports a defect and never repairs it. All four new gates were
+falsified by `.agent-cache/falsify_d169_gates.py`. A planted `const plantedButUnused = 1;` in
+`src/lib/utils.ts` makes the lint gate exit 1 and name both the symbol and the file, restores
+byte-identically, and returns to 0. Changing `printWidth` in one `.prettierrc` fails the guard, as
+does switching `consistent-type-imports` off in one lint config. The fourth case demands two
+opposite results at once and gets them: with `src/**` added to the demo's `.prettierignore` the
+*format gate still exits 0* — that is what widening an ignore does — and the drift guard fails on
+the pattern with the file named.
+
+**Limits.** The demo still has no test runner: `frontend/` runs `vitest run` and a browser smoke,
+`demo/frontend/` runs neither, so this gate covers the shape of the demo's code and its style and
+says nothing about what it does. Three files changed as edits rather than as reformatting, and
+nothing about them changes at runtime — the imports on both sides of the hoist were type-only, and a
+dead import binds a name nothing reads. And the drift guard compares the config files, not what the
+tools make of them: two identical configs can still be broken identically, and only running both
+gates in both trees, which the hooks do, would say otherwise.

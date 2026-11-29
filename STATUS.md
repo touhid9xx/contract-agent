@@ -9883,8 +9883,8 @@ the bridge exit 1 and name it, restored byte-identical by `sha256`; and with `.p
 aside the gate fails on `next-env.d.ts`, so the ignore file is load-bearing.
 
 **Limits.** The sixteen reformatted files ship with the gate, so `git blame` for those lines points
-at a style change. Nothing checks that the two `.prettierrc` files agree, so they can diverge
-silently. And the demo still has no `eslint` config, so this gate covers formatting only.
+at a style change. Nothing checked that the two `.prettierrc` files agreed, and the demo had no
+`eslint` config; `D10-169` closes both, and the demo still has no test runner.
 
 | `npm run format` | `prettier --write .` inside `demo/frontend` |
 | `npm run format:check` | the gate; on drift it exits 1 and names the file on **stderr** |
@@ -9897,7 +9897,54 @@ silently. And the demo still has no `eslint` config, so this gate covers formatt
 | Drift found and fixed | 16 files (15 sources + `tsconfig.json`), formatting only |
 | Falsified | drift into `src/lib/utils.ts` → exit 1 naming it; restored byte-identical |
 | Falsified | `.prettierignore` moved aside → the gate fails on `next-env.d.ts` |
-| Not covered | `eslint` — the demo has no config for it |
+| Not covered | tests — the demo has no test runner |
+
+### D10-169 — The demo app is linted and its configs cannot drift apart
+
+**The first limit `D10-168` recorded is closed.** `demo/frontend/` now carries `eslint.config.mjs` —
+`frontend/`'s config byte for byte, not a fork of it — a `lint` script, three devDependencies at the
+ranges the app already declares, a `demo-frontend-eslint` hook, and an `eslint` step in the job now
+named `demo frontend (typecheck, eslint, prettier)`, check-only so the runner reports a defect
+instead of repairing it.
+
+**It found 24 errors that had been invisible since Phase 0.** 21
+`@typescript-eslint/consistent-type-imports` — twenty-one inline `import("./types").X` annotations
+in `src/lib/api.ts`, now one hoisted `import type` — and 3 `@typescript-eslint/no-unused-vars`: two
+dead imports in the escalations page and a local `Action` union in the review page that two call
+sites had spelled out inline instead of using. Measured by linting the `HEAD` blobs of those three
+files, not remembered. Both typechecks stayed green the whole time, because a dead import is not a
+type.
+
+**The second limit is closed too, and it needed a comparison neither gate can make.**
+`backend/tests/test_frontend_config.py` asserts that the two `.prettierrc` files are equal JSON,
+that the two `eslint.config.mjs` files are equal text, and that the two `.prettierignore` files
+carry the same patterns. The third is the one that matters: a pattern added to one copy switches
+that app's format gate off silently, and every other check stays green.
+
+**What gated it.** `lint` exits 0 and `format:check` is unchanged after the 21 rewritten
+annotations; the hook passes under `--all-files`. Falsified four ways by
+`.agent-cache/falsify_d169_gates.py`, each restored byte-identical by `sha256`: a planted unused
+const fails the lint gate naming both symbol and file; a one-key `printWidth` change and a forked
+lint rule each fail the drift guard; and `src/**` added to one `.prettierignore` leaves the format
+gate passing while the guard fails on it — the silent direction, proved silent.
+
+**Limits.** The demo still has no test runner, so its gate covers the shape and style of its code
+and nothing about what it does. And the drift guard compares the config files, not what the tools
+make of them: two identical configs can still be broken identically.
+
+| `npm run lint` | `eslint .` inside `demo/frontend` |
+| Pre-commit hook | `demo-frontend-eslint`, `lint demo/frontend` |
+| Hook filter | ts, tsx **and** mjs — the config file is itself linted |
+| CI step | `eslint` in `demo frontend (typecheck, eslint, prettier)`, check-only |
+| Config | `frontend/eslint.config.mjs` byte for byte, not a fork |
+| Rules | `@next/next` recommended + core-web-vitals, `consistent-type-imports`, no unused |
+| Found on arrival | 24 errors: 21 `consistent-type-imports`, 3 `no-unused-vars` |
+| Measured by | `.agent-cache/measure_d169_lint_defects.py` — lints `HEAD` blobs, sha256 |
+| Drift guard | `backend/tests/test_frontend_config.py` — three pairs, compared outside |
+| Guard falsified | one-key `printWidth`, a forked rule, an added ignore pattern |
+| Falsified | planted unused const in `src/lib/utils.ts` → exit 1, symbol and file named |
+| Silent direction | `src/**` in one ignore file: format gate still 0, guard fails |
+| Not covered | tests — the demo has no test runner at all |
 
 ## Non-negotiable reminders
 

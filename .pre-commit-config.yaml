@@ -146,9 +146,8 @@ repos:
         pass_filenames: false
 
       # The Phase 0 demo is a shipped deliverable (GATE 1) with its own Next.js
-      # app. It has a typecheck script but no eslint config, so only the former
-      # is gated here. Without this hook nothing checked demo/frontend at all,
-      # which is how its fixtures drifted away from the real wire shape.
+      # app. Without this hook nothing checked demo/frontend at all, which is how
+      # its fixtures drifted away from the real wire shape.
       - id: demo-frontend-typecheck
         name: demo frontend typecheck (tsc --noEmit)
         entry: node scripts/run-frontend-check.mjs typecheck demo/frontend
@@ -156,11 +155,24 @@ repos:
         files: ^demo/frontend/.*\.(ts|tsx)$
         pass_filenames: false
 
-      # Prettier needs no eslint config to have an opinion, so the demo gets the
-      # half of D10-167 it was still missing. Sixteen files had drifted from the
-      # style its sibling app is held to while both typechecks stayed green
-      # (D10-168). The filter is the whole project directory for the same reason
-      # as `frontend-prettier`: prettier decides for itself what it formats.
+      # eslint joined the demo in D10-169, closing the first of the two limits
+      # D10-168 recorded. The config is `frontend/eslint.config.mjs` key for key,
+      # and the first run found 24 errors that had been invisible since Phase 0:
+      # three dead imports and twenty-one inline `import("./types").X` annotations
+      # the sibling app forbids. The `files:` filter lists `mjs` as well as
+      # `ts`/`tsx` because the config file is itself linted.
+      - id: demo-frontend-eslint
+        name: demo frontend eslint
+        entry: node scripts/run-frontend-check.mjs lint demo/frontend
+        language: system
+        files: ^demo/frontend/.*\.(ts|tsx|mjs)$
+        pass_filenames: false
+
+      # Prettier is the half of D10-167 the demo was still missing: sixteen files
+      # had drifted from the style its sibling app is held to while both
+      # typechecks stayed green (D10-168). The filter is the whole project
+      # directory for the same reason as `frontend-prettier`: prettier decides
+      # for itself what it formats.
       - id: demo-frontend-prettier
         name: demo frontend prettier
         entry: node scripts/run-frontend-check.mjs format:check demo/frontend

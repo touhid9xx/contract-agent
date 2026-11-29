@@ -383,10 +383,9 @@ jobs:
   # A separate app with its own lockfile. The `demo-frontend-typecheck` hook was
   # added because nothing checked this tree at all until its fixtures had already
   # drifted from the real wire shape; the same drift is possible on a fork.
-  # Prettier joined it in D10-168, once D10-167 had given the sibling app a
-  # format gate the demo was still without.
+  # Prettier joined it in D10-168, eslint in D10-169.
   demo-frontend:
-    name: demo frontend (typecheck, prettier)
+    name: demo frontend (typecheck, eslint, prettier)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -405,6 +404,12 @@ jobs:
 
       - name: typecheck
         run: npm run typecheck
+
+      # Equivalent of the `demo-frontend-eslint` hook. The rule that matters is
+      # the same one D10-46 set for every other gate: a runner reports a defect
+      # and never repairs it, so there is no `--fix` here (D10-169).
+      - name: eslint
+        run: npm run lint
 
       # Equivalent of the `demo-frontend-prettier` hook, and of `format:check`
       # in the frontend job: check only, so a drifted file reports itself rather

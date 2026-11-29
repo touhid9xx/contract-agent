@@ -1,3 +1,19 @@
+import type {
+  AgentDecision,
+  Channel,
+  Contract,
+  ContractDetail,
+  ContractListResponse,
+  CurrentUser,
+  DashboardData,
+  Escalation,
+  EscalationResponse,
+  Notification,
+  ReviewItem,
+  ReviewQueueResponse,
+  TimelineEvent,
+} from "./types";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/v1";
 
 export class ApiError extends Error {
@@ -54,34 +70,31 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  me: () => request<import("./types").CurrentUser>("/me"),
-  dashboard: () => request<import("./types").DashboardData>("/dashboard"),
+  me: () => request<CurrentUser>("/me"),
+  dashboard: () => request<DashboardData>("/dashboard"),
   contracts: (params: Record<string, string | number | undefined>) => {
     const search = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== "" && value !== "all") search.set(key, String(value));
     });
-    return request<import("./types").ContractListResponse>(`/contracts?${search.toString()}`);
+    return request<ContractListResponse>(`/contracts?${search.toString()}`);
   },
-  contract: (id: number | string) => request<import("./types").ContractDetail>(`/contracts/${id}`),
+  contract: (id: number | string) => request<ContractDetail>(`/contracts/${id}`),
   addNote: (id: number | string, text: string) =>
-    request<{ event: import("./types").TimelineEvent }>(`/contracts/${id}/note`, {
+    request<{ event: TimelineEvent }>(`/contracts/${id}/note`, {
       method: "POST",
       body: JSON.stringify({ text }),
     }),
   escalate: (id: number | string) =>
-    request<{ escalation: import("./types").Escalation; created: boolean }>(
-      `/contracts/${id}/escalate`,
-      {
-        method: "POST",
-      },
-    ),
+    request<{ escalation: Escalation; created: boolean }>(`/contracts/${id}/escalate`, {
+      method: "POST",
+    }),
   markResponded: (id: number | string) =>
-    request<{ contract: import("./types").Contract }>(`/contracts/${id}/mark-responded`, {
+    request<{ contract: Contract }>(`/contracts/${id}/mark-responded`, {
       method: "POST",
       body: JSON.stringify({ response_type: "manual", note: "recorded from demo UI" }),
     }),
-  reviewQueue: () => request<import("./types").ReviewQueueResponse>("/review/queue"),
+  reviewQueue: () => request<ReviewQueueResponse>("/review/queue"),
   reviewField: (
     fieldId: string,
     body: {
@@ -90,59 +103,48 @@ export const api = {
       version: number;
     },
   ) =>
-    request<{ item: import("./types").ReviewItem; contract: import("./types").Contract }>(
-      `/review/${fieldId}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(body),
-      },
-    ),
+    request<{ item: ReviewItem; contract: Contract }>(`/review/${fieldId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   decision: (contractId: number) =>
     request<{
-      decision: import("./types").AgentDecision | null;
-      contract: import("./types").Contract;
+      decision: AgentDecision | null;
+      contract: Contract;
     }>(`/agent/decisions?contract_id=${contractId}`),
   rerunAgent: (contractId: number) =>
-    request<{ decision: import("./types").AgentDecision }>(`/agent/decisions/${contractId}/rerun`, {
+    request<{ decision: AgentDecision }>(`/agent/decisions/${contractId}/rerun`, {
       method: "POST",
     }),
-  overrideChannel: (contractId: number, channel: import("./types").Channel, version: number) =>
-    request<{ decision: import("./types").AgentDecision }>(
-      `/agent/decisions/${contractId}/override`,
-      {
-        method: "POST",
-        body: JSON.stringify({ channel, version }),
-      },
-    ),
+  overrideChannel: (contractId: number, channel: Channel, version: number) =>
+    request<{ decision: AgentDecision }>(`/agent/decisions/${contractId}/override`, {
+      method: "POST",
+      body: JSON.stringify({ channel, version }),
+    }),
   flagDecision: (contractId: number, version: number) =>
-    request<{ decision: import("./types").AgentDecision }>(
-      `/agent/decisions/${contractId}/flag-review`,
-      {
-        method: "POST",
-        body: JSON.stringify({ version }),
-      },
-    ),
+    request<{ decision: AgentDecision }>(`/agent/decisions/${contractId}/flag-review`, {
+      method: "POST",
+      body: JSON.stringify({ version }),
+    }),
   notifications: (params: Record<string, string | undefined> = {}) => {
     const search = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
       if (value && value !== "all") search.set(key, value);
     });
-    return request<{ items: import("./types").Notification[]; count: number }>(
-      `/notifications?${search.toString()}`,
-    );
+    return request<{ items: Notification[]; count: number }>(`/notifications?${search.toString()}`);
   },
   retryNotification: (id: string) =>
-    request<{ notification: import("./types").Notification }>(`/notifications/${id}/retry`, {
+    request<{ notification: Notification }>(`/notifications/${id}/retry`, {
       method: "POST",
     }),
-  escalations: () => request<import("./types").EscalationResponse>("/escalations"),
+  escalations: () => request<EscalationResponse>("/escalations"),
   assignEscalation: (id: number, assignee: string) =>
-    request<{ escalation: import("./types").Escalation }>(`/escalations/${id}/assign`, {
+    request<{ escalation: Escalation }>(`/escalations/${id}/assign`, {
       method: "POST",
       body: JSON.stringify({ assignee }),
     }),
   resolveEscalation: (id: number, resolution = "resolved from demo UI") =>
-    request<{ escalation: import("./types").Escalation }>(`/escalations/${id}/resolve`, {
+    request<{ escalation: Escalation }>(`/escalations/${id}/resolve`, {
       method: "POST",
       body: JSON.stringify({ resolution }),
     }),
