@@ -128,8 +128,8 @@ export default function DashboardPage() {
   // collapse to one column under `md`, so the page uses the width it has instead of
   // stacking seven cards down a 768px strip.
   return (
-    <main
-      className={`mx-auto flex min-h-screen flex-col gap-6 px-6 py-12 ${
+    <div
+      className={`mx-auto flex w-full flex-col gap-6 ${
         board === undefined ? "max-w-3xl" : "max-w-6xl"
       }`}
     >
@@ -438,7 +438,7 @@ export default function DashboardPage() {
           {t("dashboard.backToHome")}
         </Link>
       </div>
-    </main>
+    </div>
   );
 
   /**

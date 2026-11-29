@@ -167,7 +167,7 @@ export default function UsersPage() {
   const resettingId = reset.isPending ? reset.variables.id : undefined;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">{t("users.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("users.subtitle")}</p>
@@ -386,7 +386,7 @@ export default function UsersPage() {
           {t("users.backToHome")}
         </Link>
       </p>
-    </main>
+    </div>
   );
 }
 

@@ -306,7 +306,7 @@ export default function ContractDetailPage() {
   const row = contract.data;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-6 py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <p className="text-sm">
         <Link
           className="text-primary underline-offset-4 hover:underline"
@@ -405,7 +405,7 @@ export default function ContractDetailPage() {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

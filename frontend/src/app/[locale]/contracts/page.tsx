@@ -424,8 +424,8 @@ export default function ContractsPage() {
   }
 
   return (
-    <main
-      className={`mx-auto flex min-h-screen flex-col gap-6 px-6 py-12 ${
+    <div
+      className={`mx-auto flex w-full flex-col gap-6 ${
         // Six columns need the room; a list of full cards does not, and reading a
         // wide single column is worse than a narrow one.
         view === "board" ? "max-w-6xl" : "max-w-3xl"
@@ -700,7 +700,7 @@ export default function ContractsPage() {
           {t("contracts.backToHome")}
         </Link>
       </p>
-    </main>
+    </div>
   );
 }
 

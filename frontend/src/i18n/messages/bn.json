@@ -13,6 +13,12 @@
     "attention": "মনোযোগ",
     "users": "ব্যবহারকারী"
   },
+  "shell": {
+    "navigation": "প্রধান নেভিগেশন",
+    "openNavigation": "নেভিগেশন খুলুন",
+    "closeNavigation": "নেভিগেশন বন্ধ করুন",
+    "toggleTheme": "থিম পরিবর্তন করুন"
+  },
   "home": {
     "phaseLabel": "পর্যায় ১ ভিত্তি",
     "heading": "ভিত্তি নির্মাণ চলছে",

@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AppShell } from "@/components/app-shell";
 import { isLocale, locales } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages";
 
@@ -24,7 +25,7 @@ export default async function LocaleLayout({
 
   return (
     <NextIntlClientProvider locale={locale} messages={getMessages(locale)}>
-      {children}
+      <AppShell>{children}</AppShell>
     </NextIntlClientProvider>
   );
 }

@@ -9993,6 +9993,81 @@ nothing about what the code does.
 | Not covered | resolved versions (separate lockfiles); tests — the demo has none |
 | Not covered | the list of copies is hand-written in both places |
 
+### D10-171 — The alert mailbox is deployment state, not a tree constant
+
+**Done, `D10-171`.** All three operator mail paths now name a mailbox that can receive mail.
+`ATTENTION_ALERT_TO` and `ESCALATION_ALERT_TO` are `.env` settings and were repointed there; the
+Prometheus rule relay could not be, because Alertmanager has no environment expansion — measured on
+the pinned `v0.27.0`, neither `--config.expand-env` nor `${VAR}` — so its recipient became a
+directory variable: `docker-compose.yml` mounts `${ALERTMANAGER_CONF_DIR:-./ops/alertmanager}`, and
+a deployment points it at a copy it owns.
+
+**It was a defect, not a setting.** All three paths previously named
+`operator@contract-agent.invalid`, and `.invalid` is RFC 2606 reserved so that it never resolves:
+every alert was addressed to a name the DNS cannot answer, and nothing in the repository was red
+while that was true. `.env.example` carried a comment saying the rule relay needed nothing from that
+file, which is what left the third path a committed constant.
+
+**The default is the shipped directory, deliberately.** Unset, the variable resolves to
+`ops/alertmanager/`, byte-for-byte what `amtool check-config` validates in CI, so a clone runs what
+CI runs. `ops/alertmanager.local/` is gitignored for the reason `.env` is — a real receiver names a
+real mailbox and a real relay credential — and the shipped receiver keeps `.invalid` addresses
+because it is mounted by default and validated on every run.
+
+**What gated it.** Two guards in `backend/tests/test_config.py`: the mount line must be the variable
+with the shipped default, and the committed receiver must name exactly two addresses, both
+`.invalid`. Each was falsified by the plant that should trip it — a literal path, a real mailbox, a
+removed recipient — three of three caught, both files restored by `sha256`, green control first.
+`pre-commit run --all-files` 21 passed and one skipped, `pytest backend/tests` 1568 passed with 16
+skipped. `docker compose config` resolves the mount and both addresses, the recreated services are
+healthy, and Alertmanager serves the mounted file.
+
+**Reached the relay, which is not the same as reaching a person.** The relay is a real one —
+`smtp.gmail.com:587`, STARTTLS, authenticated — and both operator paths plus the rule relay were
+accepted by it. But the first run of this named a mailbox that does not exist and the relay took
+that message too, at the same 2xx, so acceptance says the relay accepted and nothing about a
+mailbox. The `.env` addresses and `ops/alertmanager.local/` are deployment state: nothing in the
+repository pins them, and a deployment that leaves the variable alone runs the shipped placeholders.
+
+| `ATTENTION_ALERT_TO` | `.env`, repointed — deployment state |
+| `ESCALATION_ALERT_TO` | `.env`, repointed — deployment state |
+| Rule relay recipient | `ALERTMANAGER_CONF_DIR`, new — shipped directory is the default |
+| Shipped receiver | still `.invalid`, now guarded against a real address |
+| Deployment receiver | `ops/alertmanager.local/`, gitignored like `.env` |
+| Guard | two tests in `backend/tests/test_config.py` |
+| Guard falsified | 3 plants: literal path, real mailbox, missing recipient |
+| Not proven | that a mailbox received it — the relay accepted both paths |
+
+### D10-172 — The app has a shell, so its screens are one product
+
+**Done, `D10-172`.** Every screen now renders inside a persistent sidebar-and-header shell ported
+from the Phase 0 demo: locale-aware links, an active-state rule that marks the current route, a
+mobile drawer, a theme toggle, and the real session's identity at the foot of the sidebar. Before
+it, ten screens were reachable only by typing their URLs and no two of them shared navigation.
+
+**The diagnosis was not the stylesheet.** The complaint that started this was that the app looked
+unstyled compared with the demo. The two stylesheets were close enough that neither explained it;
+the difference was that the demo had chrome and the app had none. No CSS bug was found, because
+there was not one.
+
+**Eleven screens gave up their document element.** The `<main>` that each page carried moved into
+the shell, so a screen is a `<div>` in a card rather than a page with its own height floor and
+padding. Two of the eleven have several `return` branches and broke when the swap was applied as a
+pattern; both were repaired by reading the tag stack, not the reported line.
+
+| New component | `frontend/src/components/app-shell.tsx` |
+| Mounted at | `frontend/src/app/[locale]/layout.tsx`, around `{children}` |
+| Sidebar entries | 8, hand-written — a new screen is invisible until somebody adds it |
+| Active state | `aria-current="page"` on the href that owns the route |
+| Locale | every href is built from the active locale segment |
+| Identity | `useAuth()` — sign-in link when signed out, no fabricated account |
+| Stylesheet | `card-surface`, `hide-scrollbar`, `animate-in-up` restored from the demo |
+| Catalogue | four `shell.*` keys in `en.json` and `bn.json`, parity enforced |
+| Gate | 22 pre-commit hooks, incl. `tsc`, `eslint`, `prettier`, `vitest` |
+| Served proof | 10 routes × 2 locales: `200`, `<aside>` present, right `aria-current` |
+| Not proven | that it looks like the demo — no side-by-side comparison |
+| Trap | standalone image with no bind mount: source edits need a rebuild |
+
 ## Non-negotiable reminders
 
 - No low-confidence field may reach the notification pipeline.

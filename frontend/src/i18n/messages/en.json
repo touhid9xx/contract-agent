@@ -13,6 +13,12 @@
     "attention": "Attention",
     "users": "Users"
   },
+  "shell": {
+    "navigation": "Primary navigation",
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation",
+    "toggleTheme": "Switch theme"
+  },
   "home": {
     "phaseLabel": "Phase 1 foundation",
     "heading": "Foundation is being built",

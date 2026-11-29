@@ -12987,3 +12987,123 @@ deliberately not compared, because the demo proxies to port 8000 while the app r
 places, the file names in the tests and the package names in `TOOLCHAIN`, so a sixth config added to
 both apps tomorrow stays ungated until somebody adds it; nothing in this repository enumerates which
 files are duplicated.
+
+### D10-171 — Every operator alert now names a mailbox that can receive mail
+
+Three paths tell an operator that something is wrong, and all three named
+`operator@contract-agent.invalid`: the attention verdict change (`ATTENTION_ALERT_TO`), a newly
+raised escalation (`ESCALATION_ALERT_TO`), and the Prometheus rule relay's receiver. `.invalid` is
+RFC 2606 reserved precisely so that it can never resolve, so each of those messages was structurally
+undeliverable — not misconfigured, not missing a relay, but addressed to a name the DNS cannot
+answer. A page an operator cannot receive is a page that was never sent, and the suite was green the
+whole time it was true.
+
+**Two of the three were already the deployment's to set; the third was not.** `ATTENTION_ALERT_TO`
+and `ESCALATION_ALERT_TO` are settings a deployment aims from `.env` without touching a tracked
+file. The rule relay's recipient is a different kind of fact: Alertmanager has no environment
+expansion — measured on the pinned `v0.27.0`, neither `--config.expand-env` nor `${VAR}` inside the
+file — so the address a Prometheus alert is mailed to is whichever file is mounted at
+`/etc/alertmanager`, and that was a literal path into a committed directory. `.env.example`
+nonetheless claimed the rule relay needed nothing from that file. The operator's mailbox was
+therefore the one mail setting in this stack a deployer could change only by editing a tracked file,
+and the only one whose value would appear in a diff.
+
+**So the directory becomes a variable, with the shipped one as its default.** The `alertmanager`
+service now mounts `${ALERTMANAGER_CONF_DIR:-./ops/alertmanager}`; unset, it resolves to the
+directory `amtool check-config` validates in CI today, so a clone runs exactly what CI does. A
+deployment copies that directory somewhere gitignored, names its own mailbox and its own relay
+there, and repoints the variable. The default is part of the mount line rather than a separate
+setting because a variable defaulting anywhere else would mount a directory the tree does not have:
+a stack that starts, reports healthy, and delivers no mail at all.
+
+**The committed receiver keeps its placeholders, and that is now guarded.**
+`ops/alertmanager.local/` is ignored for the reason `.env` is: a real receiver names a real mailbox
+and a real relay credential, which is not this repository's to publish. The shipped
+`ops/alertmanager/` stays on `.invalid` addresses on purpose — it is mounted by default and
+validated on every run, which makes it the one place in the tree where a real address would be both
+committed and exercised — so a deployment that forgets to repoint fails visibly at the relay instead
+of quietly claiming a domain that belongs to somebody else.
+
+**What gated it.** Two guards in `backend/tests/test_config.py`, one per half of the change.
+`test_the_receiver_config_directory_is_chosen_by_the_deployment` reads the `alertmanager` service
+and requires the mount line to be exactly the variable with the shipped directory as its default; a
+substring check would pass a line whose default had been edited, and the variable is only observable
+in the composed text, so the line is compared whole.
+`test_the_shipped_receiver_names_no_mailbox_that_can_receive_mail` parses the committed receiver for
+its sender and recipient and requires both to end in `.invalid`, refusing if the file has grown
+another mail path. Three plants were each caught by the guard that owns them — a literal mount path,
+a real mailbox in the shipped receiver, and that receiver's recipient deleted — with both files
+restored byte-identically by `sha256` and a green control run before them.
+`pre-commit run --all-files` is 21 passed with one skipped, `pytest backend/tests` is 1568 passed
+and 16 skipped, and the running stack was read rather than assumed: `docker compose config` resolves
+the mount to the deployment's directory and both alert addresses, `up -d` recreated the services
+healthy, the `attention` container carries the new addresses in its environment, and Alertmanager's
+own `/api/v2/status` reports the mounted file rather than the shipped placeholders. The commit that
+carried it is `5d328f4`, four files and 91 lines added.
+
+**Limits.** The last hop is a real relay now, and it is still the least proven one. `SMTP_HOST` is
+`smtp.gmail.com:587` with STARTTLS and an authenticated sender, and the messages this slice sends go
+through it with a 2xx on `DATA`. But the first attempt at this named a mailbox that does not exist,
+and the relay accepted that message too — the same status, the same shape of Message-ID — so
+acceptance is the relay taking custody, not a mailbox receiving anything. Whether a person can
+receive a message is a fact only the recipient holds, and no check on this side of the transaction
+can stand in for it: a green relay says *accepted*, and the word *delivered* still needs the owner
+of the mailbox to say so. Two more facts stay outside the guards. The `.env` addresses and the local
+receiver are deployment state, so the guards cover the shipped default and never what a deployment
+names. And a deployment that copies the directory but does not repoint the variable runs the
+placeholders, whose only symptom is mail that goes nowhere.
+
+### D10-172 — Every screen is now reachable from every other screen
+
+The app shipped each screen as a standalone document: its own `<main>`, its own `min-h-screen`, its
+own `max-width`, and no navigation anywhere. Ten screens existed and the only way to reach one was
+to type its URL, so consecutive pages read as separate products rather than as one tool. The report
+that opened this said the app *looked unstyled* next to the Phase 0 demo — and the stylesheets were
+close enough that neither of them was the answer. The demo had persistent chrome and the app had
+none, and chrome is most of what makes a set of pages look like something somebody designed. Nothing
+in the CSS was wrong; there was simply no place for the CSS to sit.
+
+**The demo's shell was ported rather than reinvented.** `AppShell` is the same sidebar and sticky
+header, built from the same tokens, with the same active-state rule and the same mobile drawer,
+because two frontends in one repository that look like different products is the defect this slice
+is about. Three differences are deliberate. Every `href` is built from the active locale, because a
+link that dropped the segment would silently change the reader's language — the demo is
+English-only, so for it `/dashboard` was a complete URL. There is no `Mocked` badge, because
+everything these screens show is read from the API and the marker would be a false claim in the
+opposite direction. And the identity at the foot of the sidebar is `useAuth()`, so a signed-out
+visitor is offered a sign-in link instead of the demo's hard-coded account.
+
+**The pages lost their own document element, and that is the mechanical core.** Sixteen files: one
+new component, the locale layout that wraps `{children}` in it, eleven screens, the stylesheet and
+two catalogues. Each screen's `<main className="… min-h-screen … px-6 py-12">` became a
+`<div className="… w-full">`, because the element moved into the shell as
+`<main class="mx-auto w-full max-w-7xl">` — a page that kept its own would nest one landmark inside
+another and keep a full-viewport height floor inside a card. `globals.css` recovered the demo's
+`card-surface`, `hide-scrollbar` and `animate-in-up` utilities, plus its `font-feature-settings` and
+`::selection` rules, which those pages had been written against. Four `shell.*` keys were added to
+both catalogues, and the parity test keeps them in step.
+
+**One mistake is worth recording.** The element swap was applied as a pattern across the eleven
+files, and two of them have several `return` branches, so a closing tag no longer paired with its
+opener. The repair was to walk each file's tag stack top to bottom rather than to patch the reported
+line — the error pointed at the symptom, and fixing the symptom twice in one file is how a second,
+quieter breakage gets written.
+
+**What gated it.** `pre-commit run --all-files` is 22 hooks, all passing, and four of them are the
+frontend's own: `tsc --noEmit`, `eslint`, `prettier` and `vitest`. Beyond the static gates, the
+served application was read rather than assumed: ten routes across both locales returned `200` with
+`<aside>` present and `aria-current` on the href that route owns, so the shell is in the bytes a
+browser receives rather than only in the source. That check also found the reason the first attempt
+looked broken — `docker-compose.yml` builds the frontend as a prebuilt `next build` standalone image
+with no bind mount, so a source edit does not reach the running container until
+`docker compose build frontend`; the first read was a stale container reporting errors that were not
+in the tree.
+
+**Limits.** The visual match with the demo is a code-level one: the tokens, utilities and layout are
+mirrored, and nothing here compared the two side by side, so `D10-161`'s browser smoke still covers
+only the contracts board. The sidebar is one hand-written list of eight entries — a new screen is
+not navigable until somebody adds it, and no test fails if they forget. The list is the same for
+every role: `/users` and `/attention` are admin-only screens and gate themselves, so a viewer is
+shown two entries whose screens can only refuse them, which is a decision this slice did not make.
+And the shell is only as good as the session it reads: `useAuth()` starts empty on a fresh page and
+fills in after the first `/me`, so the identity block appears a beat after the chrome it sits in.

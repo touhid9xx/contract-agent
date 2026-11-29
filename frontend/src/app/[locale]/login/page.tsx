@@ -75,7 +75,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-6 py-12">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">{t("app.name")}</h1>
         <p className="text-sm text-muted-foreground">{t("auth.subtitle")}</p>
@@ -163,6 +163,6 @@ export default function LoginPage() {
           {t("auth.backToHome")}
         </Link>
       </p>
-    </main>
+    </div>
   );
 }
