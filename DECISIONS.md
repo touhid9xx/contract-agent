@@ -13097,7 +13097,15 @@ browser receives rather than only in the source. That check also found the reaso
 looked broken — `docker-compose.yml` builds the frontend as a prebuilt `next build` standalone image
 with no bind mount, so a source edit does not reach the running container until
 `docker compose build frontend`; the first read was a stale container reporting errors that were not
-in the tree.
+in the tree. One push produced one run, so the shell commit `c193f23` has no run whose head is its
+own: the runner checked out `3f4fa53`, whose tree contains it, as CI run `46308867048` — ten jobs
+green, and inside `browser (chromium renders every screen)` step 9
+`every screen renders, and the signed-in journey reaches the seeded row` walked the tree under
+`src/app/[locale]` and rendered every screen the shell wraps, with the component itself under steps
+5–9 of `frontend (typecheck, eslint, prettier, vitest, build)` (`typecheck`, `eslint`, `prettier`,
+`vitest`, `production build`). What that smoke does not assert is the sidebar: it requires a screen
+to render and its console to stay clean, and the `200`s carrying `<aside>` and `aria-current` were
+read from the served bytes here, not there.
 
 **Limits.** The visual match with the demo is a code-level one: the tokens, utilities and layout are
 mirrored, and nothing here compared the two side by side, so `D10-161`'s browser smoke still covers
@@ -13151,7 +13159,12 @@ whole suite is 1597 passed, 0 failed and 16 skipped, counted from JUnit rather t
 summary that a long run truncates. `pre-commit run --all-files` is 22 hooks, all passing, `ruff`,
 `mypy --strict` and `bandit` among them. The command was then run against the live stack: exit `0`,
 one row moved, the same `user_id` before and after, and a login under the new address returned `200`
-from `/me` with the unchanged role while the old address returned `401`.
+from `/me` with the unchanged role while the old address returned `401`. The commit that carried it,
+`3f4fa53`, ran on a clean runner as CI run `46308867048` — ten jobs green, with the twenty-nine
+cases collected by step 5 `pytest` of `backend tests (pytest, sqlite)` and `cli.py` typechecked by
+step 7 `mypy (strict)` of `python static (ruff, mypy strict, bandit)`. No step in that workflow
+invokes `rename-user`, so CI proves the command imports and its tests pass; that it moves a row is
+still proven only by the live run above.
 
 **Limits.** There is no route and no screen, and that is not an oversight: exposing this over HTTP
 would let an admin change another admin's identifier, which is an identity question this slice does

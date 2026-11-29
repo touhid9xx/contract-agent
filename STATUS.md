@@ -10064,6 +10064,7 @@ pattern; both were repaired by reading the tag stack, not the reported line.
 | Stylesheet | `card-surface`, `hide-scrollbar`, `animate-in-up` restored from the demo |
 | Catalogue | four `shell.*` keys in `en.json` and `bn.json`, parity enforced |
 | Gate | 22 pre-commit hooks, incl. `tsc`, `eslint`, `prettier`, `vitest` |
+| CI | run 46308867048 on `3f4fa53` — step 9 `every screen renders…` walked every screen |
 | Served proof | 10 routes × 2 locales: `200`, `<aside>` present, right `aria-current` |
 | Not proven | that it looks like the demo — no side-by-side comparison |
 | Trap | standalone image with no bind mount: source edits need a rebuild |
@@ -10093,6 +10094,7 @@ re-run that converges — and the full suite is 1597 passed with 16 skipped.
 | Exit codes | `0` ok, `6` address taken, `8` no such account, `3` refused |
 | Tests | 19 functions / 29 collected cases in `backend/tests/test_rename_user.py` |
 | Suite | 1597 passed, 0 failed, 16 skipped — counted from JUnit |
+| CI | run 46308867048 on `3f4fa53` — step 5 `pytest` collected the cases; no step runs it |
 | Live run | exit `0`; `/me` `200` on the new address, `401` on the old |
 | Not proven | that the operator owns the mailbox — shape and uniqueness only |
 
