@@ -12917,7 +12917,10 @@ byte-identically, and returns to 0. Changing `printWidth` in one `.prettierrc` f
 does switching `consistent-type-imports` off in one lint config. The fourth case demands two
 opposite results at once and gets them: with `src/**` added to the demo's `.prettierignore` the
 *format gate still exits 0* — that is what widening an ignore does — and the drift guard fails on
-the pattern with the file named.
+the pattern with the file named. The commit that carried it, `55e09bb`, ran the gate on a clean
+runner as CI run `46262848613` — ten jobs green, and inside
+`demo frontend (typecheck, eslint, prettier)` step 6 is named `eslint` and succeeded, which a green
+job alone would not prove.
 
 **Limits.** The demo still has no test runner: `frontend/` runs `vitest run` and a browser smoke,
 `demo/frontend/` runs neither, so this gate covers the shape of the demo's code and its style and

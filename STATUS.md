@@ -9936,6 +9936,7 @@ make of them: two identical configs can still be broken identically.
 | Pre-commit hook | `demo-frontend-eslint`, `lint demo/frontend` |
 | Hook filter | ts, tsx **and** mjs — the config file is itself linted |
 | CI step | `eslint` in `demo frontend (typecheck, eslint, prettier)`, check-only |
+| CI | run 46262848613 on `55e09bb` — ten jobs green, step 6 `eslint` succeeded |
 | Config | `frontend/eslint.config.mjs` byte for byte, not a fork |
 | Rules | `@next/next` recommended + core-web-vitals, `consistent-type-imports`, no unused |
 | Found on arrival | 24 errors: 21 `consistent-type-imports`, 3 `no-unused-vars` |
