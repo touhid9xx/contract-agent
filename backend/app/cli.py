@@ -74,6 +74,7 @@ from app.db.models import Contract, Tenant
 from app.db.repositories.audit import (
     ACTION_CONSENT_UPDATED,
     ACTION_USER_CREATED,
+    ACTION_USER_UPDATED,
     ACTOR_SYSTEM,
     AUDIT_ENTITY_CONTRACT,
     AUDIT_ENTITY_USER,
@@ -165,6 +166,12 @@ EXIT_EXISTS = 6
 #: first one does not. Both are non-zero, so a caller that only cares about
 #: pass/fail can ignore the distinction.
 EXIT_BELOW_GATE = 7
+#: ``rename-user`` found no account at the address it was given, and nothing was
+#: changed. Its own code rather than ``EXIT_FAILED`` for the reason ``EXIT_EXISTS``
+#: has one: "I looked, and there is no such account" is an operator who mistyped an
+#: address, while "the run was rejected" is a deployment that needs looking at. A
+#: provisioning script wants to tell those apart without parsing English.
+EXIT_NOT_FOUND = 8
 
 #: The two columns on :class:`~app.db.models.ExtractedField` that hold PII, and so
 #: must be sealed, are named once in :data:`app.core.attention.PII_COLUMNS` — not
@@ -744,6 +751,42 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     create.set_defaults(handler=_create_admin)
+
+    rename = commands.add_parser(
+        "rename-user",
+        help="change the address an existing account logs in with",
+        description=(
+            "Move an account to a new login address. Neither API route can do this: "
+            "PATCH /auth/users/{id} changes only a role or an active state, and it "
+            "refuses a caller acting on their own row, so an address cannot be moved "
+            "by the administrator it belongs to. Without this command a deployment "
+            "whose operator changed mailboxes has no way to say so, and the only "
+            "alternatives are editing the row by hand or creating a second account "
+            "and abandoning the first account's audit trail."
+        ),
+    )
+    rename.add_argument(
+        "--tenant-slug",
+        required=True,
+        metavar="SLUG",
+        help="tenant the account belongs to, as typed at the login form",
+    )
+    rename.add_argument(
+        "--email",
+        required=True,
+        metavar="ADDRESS",
+        help="the address the account logs in with now",
+    )
+    rename.add_argument(
+        "--to",
+        required=True,
+        metavar="ADDRESS",
+        help=(
+            "the address the account should log in with. Refused if another account "
+            "in the same tenant already holds it: two rows cannot share an address"
+        ),
+    )
+    rename.set_defaults(handler=_rename_user)
     return parser
 
 
@@ -1809,6 +1852,137 @@ def _create_admin(
         role=UserRole.ADMIN.value,
         tenant_created=tenant_created,
     )
+    return EXIT_OK
+
+
+def _rename_user(
+    args: argparse.Namespace,
+    session_factory: sessionmaker[Session],
+    settings: Settings,
+) -> int:
+    """``rename-user``: move an existing account to a new login address.
+
+    Neither API route can do this. ``PATCH /auth/users/{id}`` accepts only a role
+    or an active state, and it refuses a caller acting on *their own* row — so the
+    administrator whose mailbox actually changed is structurally the one person who
+    cannot update it. A second account would leave the first account's audit trail
+    behind, and editing the row by hand is the REPL snippet that ``create-admin``
+    exists to retire.
+
+    Four rules, each for the same kind of reason ``create-admin`` has its own:
+
+    - **Both addresses are checked for shape before the database is touched.** The
+      stored address is half of what the login form types, so an address that
+      cannot be typed back is an account nobody can reach.
+    - **An address already in use by another account is a refusal.** ``(tenant_id,
+      email)`` is unique, and letting the driver raise would report a *conflict* in
+      the vocabulary of an ``IntegrityError`` rather than of an operator's mistake.
+    - **``token_epoch`` is deliberately not bumped.** That counter means "the
+      credential material changed, end every session", and it only ever moves
+      forward. This command changes where a person logs in, not what they log in
+      with: the password still works, the sessions are still theirs, and sign-out
+      is a consequence an operator should be able to undo by renaming back. The
+      role and active state routes bump it because entitlement travels *inside* a
+      token; the address does not.
+    - **The audit row carries neither address.** ``AuditLog`` is readable by any
+      operator, which is why the email fields elsewhere are sealed and why the
+      account snapshots in ``app/api/v1/auth.py`` hold role, active state and epoch
+      but never the address. Recording the pair here would be a second plaintext
+      copy of exactly the PII the rest of the system went to the trouble of
+      encrypting, and the row's ``entity_id`` already names which account moved.
+
+    Attribution is :data:`~app.db.repositories.audit.ACTOR_SYSTEM` with no
+    ``actor_id``, matching ``create-admin`` and ``consent-import``: a command run
+    by somebody whose identity the database never saw must not borrow a user id and
+    fabricate a person.
+
+    Every refusal returns before the first write, because ``session_scope`` commits
+    whatever it finds on the way out.
+    """
+    slug = str(args.tenant_slug).strip().lower()
+    current = normalize_email(str(args.email))
+    wanted = normalize_email(str(args.to))
+
+    problems: list[str] = []
+    if not slug:
+        problems.append("--tenant-slug cannot be blank")
+    elif len(slug) > _MAX_SLUG_LENGTH:
+        problems.append(f"--tenant-slug is longer than {_MAX_SLUG_LENGTH} characters")
+    elif not _SLUG_RE.match(slug):
+        problems.append(
+            "--tenant-slug must be letters, digits and hyphens, and start with a letter or digit"
+        )
+    if not is_plausible_email(current):
+        problems.append("--email is not a usable address")
+    if not is_plausible_email(wanted):
+        problems.append("--to is not a usable address")
+    if problems:
+        log.error("rename_user_invalid_arguments", problems=problems)
+        return EXIT_FAILED
+
+    with session_scope(session_factory) as session:
+        tenant = IdentityDirectory(session).tenant_by_slug(slug)
+        if tenant is None:
+            log.error(
+                "rename_user_tenant_missing",
+                tenant_slug=slug,
+                hint="no tenant has that slug; it is the value typed at the login form",
+            )
+            return EXIT_FAILED
+        if not tenant.is_active:
+            log.error(
+                "rename_user_tenant_inactive",
+                tenant_slug=slug,
+                hint="an account in a deactivated tenant cannot log in; reactivate it first",
+            )
+            return EXIT_FAILED
+
+        repository = UserRepository(session, tenant.id)
+        user = repository.by_email(current)
+        if user is None:
+            log.error(
+                "rename_user_no_such_account",
+                tenant_slug=slug,
+                hint="no account in this tenant logs in with that address",
+            )
+            return EXIT_NOT_FOUND
+
+        if user.email == wanted:
+            # Renaming to the address it already has is a success that changed
+            # nothing, so it writes no audit row: the log records what happened, and
+            # a row saying "an address moved" would be a false statement about a
+            # database that is byte-identical to how it started.
+            log.info("rename_user_unchanged", user_id=str(user.id), tenant_slug=tenant.slug)
+            return EXIT_OK
+
+        if repository.by_email(wanted) is not None:
+            log.error(
+                "rename_user_address_taken",
+                tenant_slug=slug,
+                hint=(
+                    "another account in this tenant already logs in with that address; "
+                    "one address cannot belong to two accounts"
+                ),
+            )
+            return EXIT_EXISTS
+
+        user.email = wanted
+        user_id = user.id
+        session.flush()
+        AuditLogRepository(session, tenant.id).record(
+            correlation_id=correlation_id_or_new(),
+            actor_type=ACTOR_SYSTEM,
+            actor_id=None,
+            action=ACTION_USER_UPDATED,
+            entity=AUDIT_ENTITY_USER,
+            entity_id=str(user_id),
+            before={"email_changed": False},
+            after={"email_changed": True},
+            reason="login address changed by `python -m app.cli rename-user`",
+        )
+        tenant_slug = tenant.slug
+
+    log.info("user_renamed", user_id=str(user_id), tenant_slug=tenant_slug)
     return EXIT_OK
 
 

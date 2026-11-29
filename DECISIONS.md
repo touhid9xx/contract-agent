@@ -13107,3 +13107,57 @@ every role: `/users` and `/attention` are admin-only screens and gate themselves
 shown two entries whose screens can only refuse them, which is a decision this slice did not make.
 And the shell is only as good as the session it reads: `useAuth()` starts empty on a fresh page and
 fills in after the first `/me`, so the identity block appears a beat after the chrome it sits in.
+
+### D10-173 — An account's login address can be changed, and no route could
+
+An operator changed mailboxes and the system had no way to be told. `PATCH /auth/users/{id}` sets a
+role and an active state and nothing else, and it refuses a caller acting on their own row — so the
+administrator whose address actually moved is structurally the one person who cannot update it. The
+alternatives were a second account, which abandons the first account's audit trail, or editing the
+row by hand, which is the REPL snippet `create-admin` exists to retire. The gap was not in the
+model: `(tenant_id, email)` is already unique and the row is already auditable. It was in the
+vocabulary — there was no verb for "this account now answers to a different address".
+
+**So it is a command, shaped like the ones beside it.** `rename-user --tenant-slug --email --to`
+resolves the tenant through `IdentityDirectory` (the pre-authentication reader, because a CLI has no
+principal), refuses an unknown or deactivated tenant, and then works inside one tenant-scoped
+session. Both addresses are shape-checked *before* the session opens, because the stored address is
+half of what the login form types and an address that cannot be typed back is an account nobody can
+reach. An address no account holds exits `EXIT_NOT_FOUND` — a distinct code, added for this command,
+because "there is no account here" and "the run failed" are different sentences to an operator. An
+address another account in the same tenant already holds exits `EXIT_EXISTS`, so the conflict is
+reported in the vocabulary of an operator's mistake rather than of a driver's `IntegrityError`.
+
+**Two omissions are the design.** `token_epoch` is deliberately not bumped. That counter means the
+credential material changed, end every session, and it only ever moves forward: this command changes
+where a person logs in, not what they log in with. The password still admits, the sessions are still
+theirs, and a rename can be undone by renaming back. The role and active routes do bump it because
+entitlement travels *inside* a token; an address does not. And the audit row carries **neither**
+address: `AuditLog` is readable by any operator, which is exactly why the address fields elsewhere
+are sealed and why the account snapshots in `auth.py` hold role, active state and epoch but never
+the address. `before` and `after` record `email_changed` false then true, the `entity_id` names
+which account moved, and attribution is `system` with no `actor_id` — matching `create-admin` and
+`consent-import`, because a command run by somebody whose identity the database never saw must not
+borrow a user id and fabricate a person.
+
+**What gated it.** Nineteen test functions in `backend/tests/test_rename_user.py` — twenty-nine
+collected cases, because two are parametrised — driving the real ASGI app rather than the function:
+the new address logs in and the old one returns `401`, the password is untouched so the same one
+still admits, sessions survive, role and active state come through unchanged, a colleague's address
+is refused with the row left exactly as it was, a foreign tenant's account cannot be reached, a
+case-only difference is treated as unchanged, and a second run converges instead of duplicating. Two
+tests read the audit row back and assert it is `system`-attributed and carries neither address. The
+whole suite is 1597 passed, 0 failed and 16 skipped, counted from JUnit rather than from a console
+summary that a long run truncates. `pre-commit run --all-files` is 22 hooks, all passing, `ruff`,
+`mypy --strict` and `bandit` among them. The command was then run against the live stack: exit `0`,
+one row moved, the same `user_id` before and after, and a login under the new address returned `200`
+from `/me` with the unchanged role while the old address returned `401`.
+
+**Limits.** There is no route and no screen, and that is not an oversight: exposing this over HTTP
+would let an admin change another admin's identifier, which is an identity question this slice does
+not answer — so an operator needs shell access to the deployment. Nothing verifies that the operator
+owns the address they name; the system can check shape and uniqueness only, and the mailbox stays
+unproven in the same way the alert relay's does. The ledger deliberately records no address, so the
+change itself is deployment state that a reader cannot audit from the tree — the row is in the
+database, not in the repository. And because the password is untouched by design, this does not help
+anybody who has lost theirs; that is the password-reset route's job.

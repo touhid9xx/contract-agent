@@ -10068,6 +10068,34 @@ pattern; both were repaired by reading the tag stack, not the reported line.
 | Not proven | that it looks like the demo — no side-by-side comparison |
 | Trap | standalone image with no bind mount: source edits need a rebuild |
 
+### D10-173 — `rename-user`, because no route could move an address
+
+**Done, `D10-173`.** An account's login address can now be changed with
+`python -m app.cli rename-user --tenant-slug … --email … --to …`. No route could do it before:
+`PATCH /auth/users/{id}` sets only a role or an active state and refuses a caller acting on their
+own row, so the administrator whose mailbox changed was the one person who could not say so.
+
+**The two deliberate omissions.** `token_epoch` is not bumped — the password still admits and
+existing sessions survive, because the address is where somebody logs in, not what they log in with.
+And the audit row names neither address, only that the address changed, because `AuditLog` is
+operator-readable and the address fields elsewhere are sealed.
+
+**It was run against the live stack, not only in tests.** Exit `0`, one row moved, the same
+`user_id` before and after, `/me` returning `200` under the new address and `401` under the old.
+Nineteen test functions (twenty-nine collected cases, two of them parametrised) cover the refusals —
+taken address, foreign tenant, unknown account, unknown or inactive tenant, unusable arguments, a
+re-run that converges — and the full suite is 1597 passed with 16 skipped.
+
+| Command | `python -m app.cli rename-user --tenant-slug … --email … --to …` |
+| Why not a route | `PATCH /auth/users/{id}` is role/active only, and refuses self |
+| `token_epoch` | deliberately **not** bumped — sessions and password survive |
+| Audit row | `system`-attributed, names neither address, `entity_id` = the account |
+| Exit codes | `0` ok, `6` address taken, `8` no such account, `3` refused |
+| Tests | 19 functions / 29 collected cases in `backend/tests/test_rename_user.py` |
+| Suite | 1597 passed, 0 failed, 16 skipped — counted from JUnit |
+| Live run | exit `0`; `/me` `200` on the new address, `401` on the old |
+| Not proven | that the operator owns the mailbox — shape and uniqueness only |
+
 ## Non-negotiable reminders
 
 - No low-confidence field may reach the notification pipeline.
