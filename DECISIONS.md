@@ -12784,7 +12784,9 @@ still passes after `next build` regenerated the ignored artifacts, which is the 
 step could get wrong. The gate itself was falsified end to end: a mis-formatted line appended to
 `src/lib/utils.ts` makes the bridge exit 1 and name that file, the file is then restored to a
 byte-identical `sha256`, and the gate returns to 0. Without that third step the script would have
-passed while leaving a reformatted file behind it.
+passed while leaving a reformatted file behind it. The commit that carried it, `37cb43b`, ran the
+gate on a clean runner as CI run `46190572383` — every job green, the new `prettier` step among
+them, which is the only part of this slice a local run cannot prove.
 
 **Limits.** The 23 files are reformatted in the same commit that adds the gate, which is what makes
 the gate green on arrival but also makes this the one commit where `git blame` for a line in those
@@ -12839,7 +12841,9 @@ is the one ordering a CI step can get wrong. The gate was falsified end to end b
 `.agent-cache/falsify_demo_prettier_gate.py`: drift appended to `src/lib/utils.ts` makes the bridge
 exit 1 and name that file, the file is restored to a byte-identical `sha256`, and the gate returns
 to 0. The ignore file was falsified separately — with `.prettierignore` moved aside the gate fails
-and names `next-env.d.ts` — so it is load-bearing rather than decoration.
+and names `next-env.d.ts` — so it is load-bearing rather than decoration. The commit that carried
+it, `57d7079`, ran it on a clean runner as CI run `46253794697`: ten jobs green, the demo's
+`prettier` step among them — the only part of this slice a local run cannot prove.
 
 **Limits.** The sixteen files are reformatted in the commit that adds the gate, so `git blame` for
 those lines points at a style change; the same trade `D10-167` made, for the same reason. The two

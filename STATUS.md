@@ -9855,6 +9855,7 @@ in — intended, but it arrives as a wide diff.
 | `npm run format:check` | the gate; on drift it exits 1 and names the file on **stderr** |
 | Pre-commit hook | `frontend-prettier`, `files: ^frontend/`, `pass_filenames: false` |
 | CI step | `prettier` beside `eslint`, check-only, before `vitest` |
+| CI | run 46190572383 on `37cb43b` — every job green, `prettier` among them |
 | Drift found and fixed | 23 source files, formatting only (byte-verified against `HEAD`) |
 | Ignored | `next-env.d.ts`, `.next/`, `out/`, `next.config.ts.timestamp-*`, `package-lock.json` |
 | Falsified | drift into `src/lib/utils.ts` → exit 1 naming it; restored byte-identical |
@@ -9889,6 +9890,7 @@ silently. And the demo still has no `eslint` config, so this gate covers formatt
 | `npm run format:check` | the gate; on drift it exits 1 and names the file on **stderr** |
 | Pre-commit hook | `demo-frontend-prettier`, `format:check demo/frontend` |
 | CI step | `prettier` in the `demo-frontend` job beside `typecheck`, check-only |
+| CI | run 46253794697 on `57d7079` — ten jobs green, `prettier` among them |
 | Config | its own `.prettierrc` — `frontend/`'s is not an ancestor of a separate package |
 | Why it was needed | no config reachable → defaults: 185 lines at 79 vs 149 at 100 |
 | Ignored | `next-env.d.ts`, `.next/`, `out/`, `next.config.ts.timestamp-*`, `package-lock.json` |
