@@ -142,9 +142,9 @@ timeouts" would be wrong.
 
 ## The earlier runs on this host, and why the baseline no longer reproduces
 
-Four 605-user runs and one 100-user run exist on this machine, all dated 2026-11-30, all
-independently gated with `check_results.py`. They are kept because the disagreement between them is
-itself a finding:
+Five 605-user runs exist on this machine before the CPU runs below, all dated 2026-11-30, all
+independently gated with `check_results.py` (the 100-user runs are the control C and run E, further
+down). They are kept because the disagreement between them is itself a finding:
 
 | Run (UTC) | Configuration | Requests | Throughput | Failures | p95 | Median |
 |---|---|---|---|---|---|---|
@@ -172,7 +172,7 @@ prevent. What can be said:
 - The shape is stable even where the magnitudes are not: every 605-user run fails, every route is
   SLOW, every route's median sits an order of magnitude below its p95, and every run's failures are
   pool timeouts plus connection drops. The verdict P2-K rests on — targets not met at 605 users —
-  holds in all four, and holds harder in three of them than in the recorded baseline.
+  holds in all five, and every run taken after the baseline is worse than it on failures.
 - What would discriminate the hypotheses — container CPU/memory quota changes, host contention from
   the other nineteen containers in the stack, or a Docker Desktop resource setting that moved
   between runs — is not recorded by anything in this repository, which is itself the gap.
@@ -279,7 +279,8 @@ exit 0
 ```
 
 2,064 requests, 35.77 req/s, zero failures, aggregate p95 660 ms, aggregate median 26 ms. This is
-the only run of the five that `check_results.py` passes, and it is the run P2-K's targets are met in.
+one of only two runs here that `check_results.py` passes — run E, below, is the other, at the same
+user count — and it is the run P2-K's targets are met in.
 The shape is worth reading too: uploads carry the only tail above its neighbours (median 490 ms,
 p95 1.3 s) while the reads sit at 42–45 ms, so the routes are not uniformly expensive and the
 upload path is the first thing to feel contention. Between 100 users and 605 the stack goes from
@@ -337,25 +338,60 @@ stamp stays unique while being phone-shaped never; `customer_ref` keeps the raw 
 keys on `loadtest-`. The repair is proven live: contracts seeded after it were decided and the runs
 above all sent requests at the documented rate.
 
-## What would be needed to meet the targets at 605
+## Where the CPU actually goes: runs D and E
 
-The stack serves 70–72 requests/second at 6–10% failures; the profile offers ~250–300. Run B
-establishes that this gap is **not** closed by connection supply, so the candidates that remain are
-the ones that change how much concurrency one unit of work costs:
+Every run above measured MySQL and left the API's own CPU unrecorded, which is the gap that kept
+the P2-K decision open. Runs D and E close it: `docker stats --no-stream` is appended to a log in
+a loop with a three-second sleep while the profile runs, on run B's exact configuration (8
+workers × (25 + 10), `--max-connections=400`, four extractors). A scrape of a 17-container stack
+takes a couple of seconds itself, so the effective interval is closer to seven seconds and run D's
+120 s holds 18 samples per container — enough for a mean, not for a percentile. The samples are
+kept in `loadtest/results/p2kD_infra.txt` and `p2kE_infra.txt`, and the figures below are computed
+from those files with the idle pre-run samples dropped (three for D, five for E).
 
-- **more hosts** — several API containers behind a proxy, each a separate process with its own pool
-  and its own share of CPU. This is now the primary candidate rather than the fallback, because the
-  variable that did not help (connections) and the resource that was never exhausted (MySQL) are
-  both excluded by measurement;
-- **a cheaper service time** — the read routes are `COUNT`-heavy (the dashboard alone issues ~10), so
-  caching or pre-aggregation would move the arithmetic, at the cost of a staleness question the
-  dashboard does not currently have;
-- **a pooler** (ProxySQL or equivalent) — still relevant for *holding* a large connection count, and
-  no longer a plausible answer to the latency question, since 400 server connections were available
-  and unused for most of run B.
+| | Run D (605 users, 120 s) | Run E (100 users, 60 s) |
+|---|---|---|
+| Requests | 12,846 | 1,453 |
+| Failures | **214 (1.67%)** | **0** |
+| Throughput | **108.08 req/s** | 32.41 req/s |
+| Median response | 1,800 ms | 19 ms |
+| Aggregate p95 | 5,100 ms | 790 ms |
+| API container CPU | **647–813%** (mean ≈716% of 1,200%) | 47–108% (mean ≈70%) |
+| MySQL container CPU | 82–187% (mean ≈127%) | 12–28% (mean ≈17%) |
+| Connections used | 291 of 400, none refused | — |
+| `check_results.py` | **exit 1**, every route slow | **exit 0**, all targets met |
 
-Any of those is a deployment-architecture decision with its own round of measurement, which is why
-this file records the ceiling rather than a convenient number.
+Per-route at 605 users: upload p95 11,000 ms (target 3,000), contracts list 7,400, dashboard 4,700,
+agent decisions 4,500, contract detail 3,000, fields 3,100, agent decide 16,000 (target 15,000).
+
+**The decisive arithmetic is CPU per request.** At 100 users the API spends 0.70 cores to serve
+32.41 req/s, which is **≈22 ms of CPU per request**. At 605 users it spends 7.16 cores to serve
+108.08 req/s, which is **≈66 ms per request** — a 3.0× inflation on the same routes with the same
+19–22 KB payloads. MySQL's share moves in step, 5 ms → 12 ms. The work did not get three times more
+expensive; the process did. Eight uvicorn processes running sync handlers through AnyIO's default
+40-thread pool put roughly forty runnable threads on each GIL once 605 users were in flight, and
+that is where the extra 44 ms of CPU went. This is an inference from the inflation, not a profile —
+no sampler was run — but it is the only reading that fits both points.
+
+## The deployment decision these numbers force
+
+- **A pooler is refused.** Its entire effect is connection supply. Run D used 291 of 400 connections
+  with `Connection_errors_max_connections` 0 and no cap error, and run B had already shown +133%
+  connections buying +1.9% throughput. A pooler can only add a hop in front of a request that is
+  already CPU-bound on this box.
+- **Raising the cap is refused**, for the second time, now on CPU evidence as well as throughput.
+- **"More hosts" is no longer the obvious survivor**, which is a change from `D10-177`. Hosts
+  divide the *users*; they do not reduce the threads each process runs, so the inflation follows
+  the process and would have to be outrun by adding hosts faster than concurrency grows.
+- **What survives is the cost of concurrency itself** — asynchronous handlers, or few enough threads
+  per process that no GIL carries forty runnable ones. That is a code or worker-topology change, and
+  it has not been measured yet.
+
+**The next experiment, and it is cheap.** Run 605 users at `--workers 16` with the pool at 15 + 5
+(16 × 20 = 320 ≤ 400). If CPU per request falls toward the 22 ms measured at 100 users, the
+GIL-contention reading is confirmed and the fix is concurrency without threads. If it stays near
+66 ms, the cost is intrinsic and the answer is genuinely more vCPU. Until one of those runs exists,
+the ceiling stays recorded rather than explained, and this file claims no cause it has not measured.
 
 ## What this does not prove
 
@@ -364,14 +400,16 @@ this file records the ceiling rather than a convenient number.
   by the 605-user profile, which never uploads a document to the extraction queue.
 - **Behaviour past two minutes** — pool recycling (`DB_POOL_RECYCLE_SECONDS`, 1800 s), token refresh
   under sustained load and any slow memory growth are all outside these runs.
-- **Reproducibility of the absolute figure** — as the run-history table shows, the same
-  configuration spans 70.75 to 149.78 req/s on this host across a single day. Every conclusion here
-  is drawn from a *comparison made within one session* (A vs B, and C as the control), not from an
-  absolute number.
+- **Reproducibility of the absolute figure** — as the run-history table shows, one configuration
+  spans 149.78, 89.51, 86.42, 70.75 and 72.12 req/s on this host within a single day, and a second
+  session put the eight-worker overlay at 108.08 (run D). Every conclusion here is drawn from a
+  *comparison made within one session* — A against B, C as the control, D against E for the CPU
+  reading — never from an absolute number.
 - **Anything about a different machine** — these are one host's numbers: 12 CPUs, Docker 29.8.1 /
   Compose v5.5.1, `locust==2.32.5`.
-- **A passing gate at 605 users.** The targets are not met, and `check_results.py` exits non-zero for
-  both runs. That is the finding.
+- **A passing gate at 605 users.** The targets are not met: `check_results.py` exits non-zero for
+  three of the five runs (A, B and D) and zero for both 100-user controls (C and E). The 605-user
+  failure is the finding; the controls are what rule out a broken harness.
 
 ## Reproducing it
 
@@ -400,7 +438,27 @@ LOAD_TENANT=... LOAD_EMAIL=... LOAD_PASSWORD=... \
   python -m locust -f loadtest/locustfile.py --host http://127.0.0.1:8000 \
          --headless -u 100 -r 100 -t 60s --csv loadtest/results/p2kC
 
-# 5. the four-replica claim, without Locust
+# 5. run D: run B's configuration again, this time recording container CPU. The sampler is a
+#    shell loop; stop it with `kill %1` once Locust has exited.
+( while :; do docker stats --no-stream \
+    --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' >> loadtest/results/p2kD_infra.txt; \
+    sleep 3; done ) &
+LOAD_TENANT=... LOAD_EMAIL=... LOAD_PASSWORD=... \
+  python -m locust -f loadtest/locustfile.py --host http://127.0.0.1:8000 \
+         --headless -u 605 -r 605 -t 120s --csv loadtest/results/p2kD
+kill %1
+python loadtest/check_results.py loadtest/results/p2kD_stats.csv   # exit 1
+
+# 6. run E: the same sampler at 100 users, with no class overrides — so the profile's own
+#    `fixed_count` totals 605 against `-u 100` and Locust spawns a different mix than run C's.
+#    CPU per request is the mean API `CPUPerc` over the loaded samples, converted to cores (the
+#    percentage is a share of 12 vCPU), divided by the run's request total:
+#    7.16 cores / 12,846 = 66 ms against 0.70 cores / 1,453 = 22 ms.
+LOAD_TENANT=... LOAD_EMAIL=... LOAD_PASSWORD=... \
+  python -m locust -f loadtest/locustfile.py --host http://127.0.0.1:8000 \
+         --headless -u 100 -r 100 -t 60s --csv loadtest/results/p2kE
+
+# 7. the four-replica claim, without Locust
 python loadtest/scale_smoke.py
 ```
 
@@ -417,18 +475,26 @@ mistake: it is a deliberate 100-user run, and its `-u` matches its counts.
 
 ## Cleanup
 
-The profile's rows are identifiable by their prefix, and every child table (`extracted_fields`,
-`agent_decisions`, `notifications`, `customer_responses`, `escalations`) declares
-`ondelete="CASCADE"` on its contract foreign key, so two statements suffice:
+Every child table (`extracted_fields`, `agent_decisions`, `notifications`, `customer_responses`,
+`escalations`) declares `ondelete="CASCADE"` on its contract foreign key, so deleting the contracts
+takes the rest with them. The outbox is **not** prefix-deletable, and an earlier draft of this
+section said it was: `SELECT COUNT(*) FROM outbox WHERE payload LIKE '%loadtest-%'` returns **0**,
+because the payload carries the contract's UUID rather than its `customer_ref`. Scope it by tenant
+instead.
 
 ```sql
-DELETE FROM outbox WHERE payload LIKE '%loadtest-%';
-DELETE FROM contracts WHERE customer_ref LIKE 'loadtest-%';
+SET @tid = (SELECT id FROM tenants WHERE slug = 'p2k');
+DELETE FROM refresh_tokens WHERE tenant_id = @tid;   -- users are referenced, not cascaded
+DELETE FROM outbox        WHERE tenant_id = @tid;
+DELETE FROM contracts     WHERE tenant_id = @tid;    -- children go with it
+DELETE FROM users         WHERE tenant_id = @tid;
+DELETE FROM tenants       WHERE id = @tid;
 ```
 
-The runs above left 2,440 such rows in tenant `p2k` and none in `acme`, so a prefix-scoped delete is
-sufficient; scope it by `tenant_id` if a real tenant ever holds a `loadtest-` ref. On a disposable
-stack, `docker compose down -v` is cheaper and leaves nothing behind.
+Measured on the disposable tenant: 1,849 contracts — every one of them a `loadtest-` ref — and the
+same number of outbox rows left the database, while `acme` kept its 17 contracts, 3 users and 5,051
+outbox rows untouched. On a disposable stack, `docker compose down -v` is cheaper and leaves nothing
+behind; the statements above are for a stack whose other tenants matter.
 
 Finally, **restore the shipped stack**: the overlay raises the MySQL cap and the API worker count, so
 a machine left on it is not running what this repository ships. `docker compose down` followed by a

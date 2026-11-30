@@ -13441,3 +13441,56 @@ the one phase criterion whose gap is a deployment decision — a pooler, a raise
 application hosts, or an honest statement that 605 concurrent users is more than this profile is
 sized for — and none of those is a code change, which is why this entry records a measurement and
 signs nothing.
+
+### D10-178 — P2-K: the bound is CPU per request, so the pooler is refused
+
+**Measured, `D10-178`.** `D10-177` narrowed P2-K's open decision to three candidates — pooler,
+raised cap, declare the ceiling — and left the decisive number unrecorded: no run had ever sampled
+the *API's* CPU, only MySQL's. Run D repeated run B's exact configuration (8 workers × (25+10),
+`--max-connections=400`, four extractors, the 605-user / 120 s profile) with `docker stats` sampled
+every three seconds throughout: **12,846 requests, 214 failures (1.67%), 108.08 req/s**, aggregate
+p95 5,100 ms, gate **exit 1** on every route. The API container burned **647–813% CPU (mean ≈716%
+of a 1,200% host)** while MySQL burned 82–187% (mean ≈127%) and used **291 of its 400 connections**
+with `Connection_errors_max_connections` 0, `Aborted_connects` 1, `Threads_running` 3 and
+`Slow_queries` 0. Run E, the same overlaid stack at 100 users for 60 s, served **1,453 requests,
+0 failures, 32.41 req/s, p95 790 ms**, gate **exit 0**, burning 47–108% (mean ≈70%) of the API's
+CPU.
+
+**The number that decides it is CPU per request.** Divide one by the other: at 100 users the API
+spends 0.70 cores to serve 32.41 req/s — **≈22 ms of CPU per request**; at 605 users it spends 7.16
+cores to serve 108.08 req/s — **≈66 ms per request**, on the same routes and the same payload sizes
+(19–22 KB contract lists in both). The work did not become three times more expensive; the process
+did. Eight uvicorn processes running sync handlers through AnyIO's default 40-thread pool means
+each GIL carried ~40 runnable threads once 605 users were in flight, and that is where the extra
+44 ms went. MySQL's own share moved in step, 5 ms → 12 ms per request.
+
+**Decision.** A pooler is refused. Its entire effect is connection supply, and this run shows
+supply unexhausted — 291 of 400, no refused connection, no cap error — so it can only add a hop in
+front of a request that is already CPU-bound. Raising the cap is refused for the second time, now
+on CPU evidence rather than throughput alone: `D10-177` measured +133% connections buying +1.9%
+throughput, and 291 connections again failed to bind. What survives is the cost of concurrency
+itself, and the arithmetic no longer favours "more hosts" as `D10-177` proposed: hosts divide the
+users, but each process still runs 40 threads on one GIL, so the inflation follows the process
+rather than the machine.
+
+**The next measurement, named.** Run 605 users with `--workers 16` and the pool at 15+5 (16 × 20 =
+320 ≤ 400): if CPU per request falls toward the 22 ms measured at 100 users, the GIL-contention
+reading is confirmed and the fix is asynchronous handlers or fewer threads per process; if it stays
+near 66 ms, the cost is intrinsic and more hosts — real vCPU, not more containers on this one —
+becomes the answer. That experiment is not in this entry, which is why `P2-K` stays **unmet** and
+nothing here is signed.
+
+**Limits.** Run D began against an empty `p2k` tenant where run B ran over accumulated rows, so its
+108.08 req/s is not a clean comparison with B's 72.12 — it is a third point on one configuration
+that spans 70.75, 72.12 and 108.08 across a single day, and that variance still dwarfs every effect
+this file measures. `docker stats` is a sampled percentage, not a cgroup counter. GIL contention is
+an inference from the 3.0× inflation, not a profile: no sampler was run, so "threads burn this CPU"
+is consistent with the data and unproven by it. Run E's class mix is not the profile's —
+`fixed_count` totals 605 against `-u 100`, so Locust spawned 82 read / 17 upload / 1 agent users
+rather than 100/500/5, which is why its route mix differs from run C's. And the 630 `QueuePool
+limit` log lines against 214 counted failures remain unreconciled; those timeouts are a symptom of
+requests queuing on CPU, not a second cause.
+
+**What gated it.** `check_results.py` exits `1` for run D and `0` for run E. Every figure above was
+read back from the run's CSV, from `loadtest/results/p2kD_infra.txt` (the `docker stats` samples)
+and from `SHOW GLOBAL STATUS` on the running container, never from the overlay file.

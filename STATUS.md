@@ -10218,7 +10218,30 @@ the timeout message blamed the worker's 900 s scan interval. Fixed in `loadtest/
 | Failure detail | 602 failures = 354 pool tracebacks + 118 logged 500s; ≥236 unnamed drops |
 | Still needs | a deployment decision: pooler, raised cap, or declare the ceiling |
 | Not proven | several application hosts, a real broker, extraction throughput (smoke only) |
-| CI | not yet cited — this entry and its two code files are uncommitted |
+| CI | not cited — committed as `aad0e0c`; the citation chain was closed at `D10-176` by rule |
+
+### D10-178 — P2-K: the bound is CPU per request, so the pooler is refused
+
+**Measured, `D10-178`.** `D10-177` left P2-K's decision open because no run had ever sampled the
+*API's* CPU, only MySQL's. Run D repeated run B's exact configuration with `docker stats` sampled
+every three seconds: at 605 users the API burned **647–813% of a 1,200% host** (mean ≈716%) and
+served 108.08 req/s; at 100 users it burned 47–108% (mean ≈70%) and served 32.41 req/s. Divided
+out, that is **22 ms of CPU per request at 100 users and 66 ms at 605** — same routes, same 19–22 KB
+payloads. The work is not three times dearer; the process is: eight uvicorn processes running sync
+handlers through AnyIO's 40-thread pool put ~40 runnable threads on each GIL.
+
+| Run D (B's config, CPU sampled) | 12,846 req, **214 failed**, 108.08 req/s, p95 5,100 ms |
+| Run E (same stack, 100 users, 60 s) | 1,453 req, **0 failed**, 32.41 req/s, p95 790 ms |
+| API CPU at 605 users | 647–813% (mean ≈716%); MySQL 82–187% (mean ≈127%) |
+| API CPU at 100 users | 47–108% (mean ≈70%); MySQL 12–28% (mean ≈17%) |
+| CPU per request | **22 ms** at 100 users · **66 ms** at 605 — a 3.0× inflation |
+| Connections | 291/400 used, 0 refused, `Threads_running` 3, `Slow_queries` 0 |
+| Gate | D: **exit 1** on every route · E: **exit 0**, all targets met |
+| Decided | pooler **refused**; cap raise **refused**; cost of concurrency is the survivor |
+| Next measurement | 605 users at `--workers 16`, pool 15+5 — does CPU/request fall to ~22 ms? |
+| Unresolved | one config spans 70.75 / 72.12 / 108.08 req/s in a single day |
+| Not proven | GIL contention is inferred from the 3.0×, not profiled; multi-host untested |
+| Signed | nothing — `P2-K` remains **unmet** |
 
 ## Non-negotiable reminders
 
