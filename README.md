@@ -6,21 +6,26 @@ per-field confidence, human review of low-confidence fields, channel selection
 and escalation to a human operator.
 
 > **Status: Phase 1 complete — GATE 1 and GATE 2 both signed; GATE 3 signed for ten of
-> Phase 2's twelve milestones, with `P2-K` and `P2-L` not signed.**
+> Phase 2's twelve milestones, with `P2-K` — whose slice landed and fell short of its own
+> target — and `P2-L` not signed.**
 > The real application in `backend/` and `frontend/` runs against MySQL, writes every
 > side effect through a transactional outbox, authenticates real users with Argon2id
 > and rotating refresh tokens, seals PII with Fernet, extracts contract fields, gates
 > them behind human review, and dispatches a reminder over a real authenticated SMTP
-> socket. ~~**Phase 2 (P2-A … P2-L) has not started.**~~ **It has: ten of the twelve
+> socket. ~~**Phase 2 (P2-A … P2-L) has not started.**~~ **It has: eleven of the twelve
 > milestones have landed slices** — P2-A, P2-B, P2-C, P2-D, P2-E, P2-F, P2-G, P2-H,
-> P2-I and P2-J — recorded part by part in `STATUS.md`. What has no code at all is
+> P2-I, P2-J and P2-K — recorded part by part in `STATUS.md`. What has no code at all is
 > nothing. P2-I is complete: its timeline, board and dashboard landed as `D10-135`,
 > `D10-136` and `D10-137`, P2-H's pull-mode contracts API as `D10-143`, and P2-F's ARI
 > dialler as `D10-144` — a dialler, not an answering-machine detector, which is a Stasis
-> application this build does not contain. P2-K and P2-L are specified nowhere but the
-> range in this file, so nothing can be built against them yet. The struck clause was
-> true when written and became false the commit the first `P2` slice landed, which is
-> why it is struck rather than deleted.
+> application this build does not contain. P2-K's slice is a different kind of result
+> and is stated as one: the load harness and the extractor scale-out landed at
+> `8e7cceb`, and what they measured is that 605 concurrent users are **not** served —
+> 149.8 req/s, 4.7% failures and an 8.3 s p95 against a 0.5 s read target, recorded as
+> unmet in `docs/load-test-results.md` and `D10-174`, which is why P2-K is not signed
+> either. P2-L is specified nowhere but the range in this file, so nothing can be built
+> against it yet. The struck clause was true when written and became false the commit
+> the first `P2` slice landed, which is why it is struck rather than deleted.
 >
 > What is still missing, stated plainly rather than left to be discovered: there is
 > **no Kafka broker and no consumer**. ~~**no CI** — gating runs from `pre-commit` on a
@@ -171,7 +176,7 @@ that matters.
 | --- | --- | --- |
 | 0 | Interactive mocked demo — every screen, all states, one command | **GATE 1** — ✅ approved |
 | 1 | Real foundation F1–F10 (infra, DB/outbox, auth, bus, observability, review, decisions, dispatch, PII encryption) | **GATE 2** — ✅ signed (`5c3e077`) |
-| 2 | P2-A … P2-L features, one milestone per commit, human picks the order | **GATE 3** — ✅ signed for ten of twelve at `22f82a3`: P2-A, -B, -C, -D, -E, -F, -G, -H, -I and -J have landed slices; nothing has no code at all; P2-K/-L unspecified and **not signed**, so the gate stays open for the two of them (see `STATUS.md`) |
+| 2 | P2-A … P2-L features, one milestone per commit, human picks the order | **GATE 3** — ✅ signed for ten of twelve at `22f82a3`: P2-A, -B, -C, -D, -E, -F, -G, -H, -I, -J and -K have landed slices; nothing has no code at all; P2-L unspecified and **not signed**, so the gate stays open for it; `P2-K` landed its slice at `8e7cceb` and is **not signed** either, because its own latency criterion is unmet (`D10-174`) |
 
 Rules that are not negotiable anywhere in this repo:
 

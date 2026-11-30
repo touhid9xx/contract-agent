@@ -13251,3 +13251,49 @@ Three further deviations are recorded in `docs/load-test-results.md`: the worker
 and "5 agent calls per replica" was taken as 5 fixed agent users. And the drill P2-L inherits
 is not "kill Kafka" — there is no Kafka in `backend/app` (`event_transport=none`), the durable
 path is the transactional outbox, so the relay is what must be killed.
+
+### D10-175 — the front door counted ten for a commit after eleven had landed
+
+`8e7cceb` landed `P2-K`'s slice. `README.md` went on saying **ten of the twelve** milestones had
+landed slices, and went on saying in the same breath that `P2-K` and `P2-L` "are specified nowhere
+but the range in this file"; its `GATE 3` row still sorted `P2-K` into *unspecified* alongside
+`P2-L`; and `STATUS.md`'s header said `P2-K` "is not signed, because [it and `P2-L` are] specified
+nowhere but the range". Three present-tense claims, all false in the same way on the same day, in
+the two documents a reader opens first.
+
+**Nothing caught it, and the guard was not broken — it was answering a different question.**
+`backend/tests/test_readme.py` reads the milestone position where the README states it twice and
+asserts three things: the two statements name the same milestones, the count word matches the list
+beside it, and landed + no code + unspecified partition the declared `P2-A … P2-L` range. All four
+tests in that file passed on `8e7cceb` and again on `fcbf77b`, both milestone assertions
+*correctly*: two copies of one stale sentence agree perfectly with each other, and the arithmetic
+beside them is sound. The file was built for `D10-137`'s failure, where one copy disagreed with the
+other, and its docstring has always listed one milestone claim among those nothing checks — until
+this slice the line read "that `P2-K` and `P2-L` are specified nowhere", and the `P2-K` half was the
+one that went stale. This is that uncovered claim rotting, which the file always said it would not
+catch.
+
+**The amendment, and it amends rather than deletes.** The README's prose now says **eleven** of the
+twelve, lists `P2-I, P2-J and P2-K`, and the sentence that credits `P2-K` states K's *result*
+instead of K's success — 149.8 req/s, 839 failures, 8.3 s p95 against a 0.5 s read target, recorded
+as unmet in `docs/load-test-results.md` and above — then says K is not signed either. The
+"specified nowhere" claim shrinks to `P2-L`, which is the only milestone it is still true of. In
+the table row `P2-K` moves into `have landed slices`, `unspecified` shrinks to `P2-L`, and a fourth
+segment names K's landing and its unmet criterion, so the row that carries the gate cannot be read
+as if K had passed it. `STATUS.md`'s header says the same in its own words and points here.
+
+**The row's new segment was checked against the parser rather than assumed safe.** The test splits
+the row on `;` and reads milestones only from the text *before* a state phrase, in a segment that
+carries one, so a trailing segment that carries none is ignored instead of folded into a bucket.
+`pytest backend/tests/test_readme.py -q` → **4 passed**, which is the whole gate this change has:
+one docstring paragraph in that file moved with it, and no test logic changed.
+
+**Limits.** The drift class is still open, and this entry does not close it: a milestone can be
+credited as landed with nothing under it and every gate stays green, because no test knows what
+*landed* means in code. Building one would mean a machine-readable milestone map, which is a new
+artefact carrying the same problem — the map would itself be a claim a human edits, and `DEMO.md`'s
+screen-to-milestone table is the partial, non-authoritative version of one already here. Two
+narrower things also remain true: the count word is still typed by hand, and what is checked is its
+arithmetic against the list beside it, which is exactly the check that passed while both copies sat
+behind the tree; and nothing here addresses `P2-K`'s criterion, which is still unmet — the
+amendment's job was to make the front door say so, not to restore the comfortable wording.

@@ -34,15 +34,24 @@ around them. A job could be renamed, or split in two and another merged into it,
 count stay nine with the README describing the old shape. Catching that would mean writing
 all nine job ids into the README — the duplication this file exists to avoid — so it is
 left uncaught rather than paid for. The same holds for every other claim in the README:
-that one command brings the stack up, that `P2-K` and `P2-L` are specified nowhere, that
-every screen has a spec. `screens.test.ts` checks the last of those independently, and
-nothing checks the rest. The milestone test is the narrowest of the three and must not be
+that one command brings the stack up, that `P2-L` is specified nowhere, that every screen
+has a spec. `screens.test.ts` checks the last of those independently, and nothing checks
+the rest. The milestone test is the narrowest of the three and must not be
 read as wider: it proves the paragraph and the table *agree about* a milestone, never that
 the milestone has the code it is credited with — the tree is never consulted for that, and
 only a test that could tell would make the claim safe to leave unguarded. What it does buy
 is that a slice cannot land in one of the two statements alone: `D10-144` moved `P2-F`
 from one bucket to the other, and had it been edited in the paragraph only, this file
 would have failed rather than let the README describe two different repositories.
+
+**The count then fell behind the tree for one commit, and this file could not see it.**
+`8e7cceb` landed `P2-K`'s slice; `README.md` went on saying *ten of the twelve* and
+calling `P2-K` unspecified, and `STATUS.md`'s header repeated the claim in its own words.
+All four tests here passed, because they compare the README's two statements with each
+other and with the range the table declares — one stale claim in two copies agrees
+perfectly. `D10-175` records the correction. What it did not buy is a check on the claim
+itself: to tell whether a milestone has code, a test must decide in code what *landed*
+means, and this repository has no machine-readable milestone map to consult.
 """
 
 from __future__ import annotations

@@ -1,8 +1,10 @@
 # Status
 
-**GATE 3 is signed for ten of Phase 2's twelve milestones** — `P2-A` … `P2-J` at `22f82a3`. `P2-K`
-and `P2-L` are not signed, because both are specified nowhere but the range in `README.md`'s
-delivery table. See *D10-164* below.
+**GATE 3 is signed for ten of Phase 2's twelve milestones** — `P2-A` … `P2-J` at `22f82a3`.
+`P2-K` has since landed a slice (`8e7cceb`) and is **not signed**: its 605-user latency criterion is
+unmet, which is what the slice measured rather than a defect in it (`D10-174`). `P2-L` is not signed
+and has no slice, because it is specified nowhere but the range in `README.md`'s delivery table. See
+*D10-164*, and *D10-175* for the front-door correction this paragraph needed.
 
 Last updated: Phase 1 (real foundation), GATE 2 signed 2026-11-04 — **F1
 committed (`f0e1eef`), F2 committed
@@ -10132,6 +10134,27 @@ documents ingested — asserted by the committed `loadtest/scale_smoke.py`.
 | Needs to pass | a pooler, higher `max_connections`, or several hosts behind a proxy |
 | CI | run 46410507498 on `8e7cceb` — ten jobs green, `file hygiene` included |
 | Not proven | login (one shared token), extraction throughput (smoke only), >120 s, other hosts |
+
+### D10-175 — the front door counted ten for a commit after eleven had landed
+
+**Amended, `D10-175`.** `8e7cceb` landed `P2-K`'s slice, and three present-tense claims in the two
+front-door documents went on saying otherwise for one commit: the README's prose (*ten of the
+twelve*), its `GATE 3` row (`P2-K/-L unspecified`), and this file's own header (`P2-K` and `P2-L`
+specified nowhere). The guard that reads the milestone position, `backend/tests/test_readme.py`,
+compares the README's two statements with each other and with the range the table declares — so it
+stayed green over a claim that was stale in both copies at once. It cannot consult the tree, and
+its docstring has always said so.
+
+| Drift | README prose, README `GATE 3` row, this file's header — all "ten of twelve" |
+| Caught by | nothing: `test_readme.py` proves agreement, never truth |
+| Prose now | eleven of the twelve, `P2-K` listed, K's *result* stated rather than K's success |
+| Row now | K listed as landed; `unspecified` shrinks to `P2-L`; a segment names K's criterion |
+| `P2-K` not signed | 149.8 req/s, 839 failures, p95 8.3 s against a 0.5 s read target (`D10-174`) |
+| `P2-L` | still specified nowhere but the range; nothing can be built against it yet |
+| Files | `README.md`, this file, `DECISIONS.md`, one docstring paragraph in `test_readme.py` |
+| Gate | `pytest backend/tests/test_readme.py -q` → 4 passed; no test logic changed |
+| Not closed | the drift class: a milestone can be credited as landed with no code under it |
+| Why not | telling "landed" from "credited" needs a machine-readable milestone map; none exists |
 
 ## Non-negotiable reminders
 
