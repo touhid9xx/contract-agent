@@ -10185,6 +10185,7 @@ clock to die in. Every figure here comes from running it by hand.
 | Lint | `ruff check` and `ruff format --check` clean; one reasoned `noqa: S603` |
 | Not run in CI | no job boots a relay for seconds of wall clock |
 | Not proven | concurrent claiming (SQLite), a broker that drops, more than one host |
+| CI | run 46490256070 on `a6e46a9` — ten jobs green; the drill itself runs in no pipeline |
 
 ## Non-negotiable reminders
 

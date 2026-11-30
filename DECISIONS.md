@@ -13352,6 +13352,19 @@ single `subprocess.run` call needed `# noqa: S603` with a reason — `argv` is t
 and never a shell string — which is the bar its three neighbours in `backend/tests/` already meet
 under `ruff`.
 
+**What gated it.** CI run `46490256070` (run 172) on `a6e46a9` — every job green, which for this
+slice proves the tree is clean and deliberately not that the drill passed. What it does prove is
+worth naming: `file hygiene` is the `pre-commit run --all-files` invocation whose markdown and
+whitespace hooks read the very lines this slice changed, in four files including two ledgers;
+`python static` is `ruff check` and `ruff format --check` over the new script, the bar its three
+neighbours already meet; and `pytest` re-runs the four tests in `backend/tests/test_readme.py` one
+docstring paragraph later. What it does **not** prove is the measurement itself.
+`smoke_outbox_relay_kill.py` is a script, so `pytest` never collects it, and no job here boots a
+relay, kills it after seven publishes and gives it seconds of wall clock to die in — the drill runs
+in no pipeline. So a green run says the twenty-four-to-twenty-five-to-twenty-four figures were not
+disturbed by a lint or an import, and nothing more; they rest on having been read out of a hand
+execution, which is why this entry records them with the exit code rather than pointing at a job.
+
 **Limits.** The drill runs on SQLite, where SQLAlchemy omits `FOR UPDATE SKIP LOCKED`, so it says
 nothing about two workers claiming concurrently — that is the MySQL integration test's job, and
 `test_outbox_relay.py` says the same. It says nothing about a broker that accepts a message and then
