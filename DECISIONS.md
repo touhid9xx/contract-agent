@@ -13219,6 +13219,16 @@ four replicas did the work, which is `FOR UPDATE SKIP LOCKED` behaving correctly
 fault, and the summed per-process counter delta equalled the documents ingested — no duplicate, no
 loss. `loadtest/scale_smoke.py` asserts exactly that, and it is committed so the claim is checkable.
 
+**What gated it.** CI run `46410507498` (run 168) on `8e7cceb` — ten jobs, all green: the `pytest`
+step of `backend tests (sqlite)`, the MySQL 8.4 integration job, `python static` (ruff, mypy strict,
+bandit), the browser job, the image job and the `CI gate`. The one that was genuinely at risk is
+`file hygiene`, which is the same `pre-commit run --all-files` invocation that failed locally on the
+overlay, so a green step is evidence the one-file `check-yaml` exclusion holds in CI and not only in
+a local tree. No CI job runs the profile: the pipeline has no booted stack, no MySQL fixture and no
+two spare minutes for 605 users, so CI proves the fix's tests and the gate change while every figure
+above comes from running the harness by hand and is transcribed from the raw CSVs by a script rather
+than read off a badge.
+
 **Limits.** P2-K's latency criterion is **unmet**, not met with a footnote: 605 users offer roughly
 250–300 req/s and this stack supplies ~150, so closing the gap needs more connections than one MySQL
 grants — a pooler, a raised `max_connections`, or several hosts behind a proxy. That is a deployment

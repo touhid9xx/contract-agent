@@ -10130,6 +10130,7 @@ documents ingested — asserted by the committed `loadtest/scale_smoke.py`.
 | Docs | `docs/load-test-results.md` — numbers, deviations, cleanup statements |
 | Gate change | `check-yaml` excludes `loadtest/compose.scale.yml` — `!reset` has no PyYAML loader |
 | Needs to pass | a pooler, higher `max_connections`, or several hosts behind a proxy |
+| CI | run 46410507498 on `8e7cceb` — ten jobs green, `file hygiene` included |
 | Not proven | login (one shared token), extraction throughput (smoke only), >120 s, other hosts |
 
 ## Non-negotiable reminders
