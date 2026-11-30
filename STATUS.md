@@ -10242,6 +10242,7 @@ handlers through AnyIO's 40-thread pool put ~40 runnable threads on each GIL.
 | Unresolved | one config spans 70.75 / 72.12 / 108.08 req/s in a single day |
 | Not proven | GIL contention is inferred from the 3.0×, not profiled; multi-host untested |
 | Signed | nothing — `P2-K` remains **unmet** |
+| CI | not cited — shipped as `7c4e37e`; nothing is signed, so no run gates it |
 
 ## Non-negotiable reminders
 
