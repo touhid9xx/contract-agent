@@ -13365,6 +13365,14 @@ in no pipeline. So a green run says the twenty-four-to-twenty-five-to-twenty-fou
 disturbed by a lint or an import, and nothing more; they rest on having been read out of a hand
 execution, which is why this entry records them with the exit code rather than pointing at a job.
 
+**What gated the citation.** CI run `46491156456` (run 173) on `05502d2` — the commit that wrote
+this entry — with all ten jobs green and `CI gate` among them. It is recorded here and not chased
+any further: that run is the last link in this chain, and citing it takes another commit whose
+own run would then be the last, so the chain is closed by rule rather than by omission. What it
+proves is narrow and worth naming exactly: the citation edit touched two ledgers and nothing else,
+so a green run says the markdown survived `file hygiene` and neither ledger was left mid-edit —
+not that any figure above changed.
+
 **Limits.** The drill runs on SQLite, where SQLAlchemy omits `FOR UPDATE SKIP LOCKED`, so it says
 nothing about two workers claiming concurrently — that is the MySQL integration test's job, and
 `test_outbox_relay.py` says the same. It says nothing about a broker that accepts a message and then

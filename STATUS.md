@@ -10186,6 +10186,7 @@ clock to die in. Every figure here comes from running it by hand.
 | Not run in CI | no job boots a relay for seconds of wall clock |
 | Not proven | concurrent claiming (SQLite), a broker that drops, more than one host |
 | CI | run 46490256070 on `a6e46a9` — ten jobs green; the drill itself runs in no pipeline |
+| CI (citation) | run 46491156456 on `05502d2` — ten jobs green; chain closed here by rule |
 
 ## Non-negotiable reminders
 
