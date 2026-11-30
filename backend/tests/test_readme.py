@@ -34,9 +34,9 @@ around them. A job could be renamed, or split in two and another merged into it,
 count stay nine with the README describing the old shape. Catching that would mean writing
 all nine job ids into the README — the duplication this file exists to avoid — so it is
 left uncaught rather than paid for. The same holds for every other claim in the README:
-that one command brings the stack up, that `P2-L` is specified nowhere, that every screen
-has a spec. `screens.test.ts` checks the last of those independently, and nothing checks
-the rest. The milestone test is the narrowest of the three and must not be
+that one command brings the stack up, that `P2-L`'s relay-kill drill passed, that every
+screen has a spec. `screens.test.ts` checks the last of those independently, and nothing
+checks the rest. The milestone test is the narrowest of the three and must not be
 read as wider: it proves the paragraph and the table *agree about* a milestone, never that
 the milestone has the code it is credited with — the tree is never consulted for that, and
 only a test that could tell would make the claim safe to leave unguarded. What it does buy
@@ -51,7 +51,10 @@ All four tests here passed, because they compare the README's two statements wit
 other and with the range the table declares — one stale claim in two copies agrees
 perfectly. `D10-175` records the correction. What it did not buy is a check on the claim
 itself: to tell whether a milestone has code, a test must decide in code what *landed*
-means, and this repository has no machine-readable milestone map to consult.
+means, and this repository has no machine-readable milestone map to consult. `D10-176`
+then took the count to twelve, emptied *unspecified* and moved the last "specified
+nowhere" clause to the drill `P2-L` actually ran; this file read both statements, found
+them in agreement, and passed, which is the whole of what it promises.
 """
 
 from __future__ import annotations

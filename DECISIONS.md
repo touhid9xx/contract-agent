@@ -13282,6 +13282,9 @@ the table row `P2-K` moves into `have landed slices`, `unspecified` shrinks to `
 segment names K's landing and its unmet criterion, so the row that carries the gate cannot be read
 as if K had passed it. `STATUS.md`'s header says the same in its own words and points here.
 
+*(Superseded in part, `D10-176`: the count is twelve, `P2-L` landed a slice, and `unspecified` is
+empty. This paragraph records `f229949`.)*
+
 **The row's new segment was checked against the parser rather than assumed safe.** The test splits
 the row on `;` and reads milestones only from the text *before* a state phrase, in a segment that
 carries one, so a trailing segment that carries none is ignored instead of folded into a bucket.
@@ -13309,3 +13312,50 @@ narrower things also remain true: the count word is still typed by hand, and wha
 arithmetic against the list beside it, which is exactly the check that passed while both copies sat
 behind the tree; and nothing here addresses `P2-K`'s criterion, which is still unmet — the
 amendment's job was to make the front door say so, not to restore the comfortable wording.
+
+### D10-176 — P2-L: the relay is killed mid-batch and nothing is lost
+
+**Built, and run.** `backend/tests/smoke_outbox_relay_kill.py` is P2-L's slice. The relay's own
+docstring states the delivery contract: a publish is recorded in its **own** transaction, so a crash
+between "delivered to the transport" and "marked published" re-publishes on reclaim, which makes
+delivery at-least-once and puts the burden on consumers to de-duplicate on `event_id`. Until this
+slice that sentence rested on unit tests that call `claim_due` twice inside one process against a
+`StubPublisher` — which cannot crash, and therefore cannot exercise the window the sentence is
+about. The drill opens that window: it seeds twenty-four events in one transaction, runs the real
+`OutboxRelay` in a real child process, lets it publish seven of them, and then kills the process the
+way a crash kills one — no `finally`, no `atexit`, no flush, no clean `engine.dispose()`.
+
+**What the kill leaves behind, and what the reclaim does with it.** One publish is unrecorded and
+the rest of the claimed batch stays `publishing` under a live lease: six published, eighteen still
+leased to a worker that no longer exists. A reclaim attempted *before* that lease expires claims
+nothing, so the crashed batch stays owned rather than being stolen the instant the process dies. The
+configured lease is two seconds and the drill waits 3.5 s for it, after which the batch is
+reclaimed. The end state is the measurement: **twenty-four events enqueued, twenty-five publishes,
+twenty-four effects** — the one duplicate de-duplicated by grouping the child's journal on
+`event_id`, which is the consumer's view and not the relay's. Delivery is at-least-once and the
+script says so; exactly-once is claimed at the effect layer, where the contract puts it.
+
+**Why the relay and not Kafka.** The drill was pinned before P2-L started: kill the outbox
+**relay**. There is no Kafka in `backend/app` (`event_transport=none`); the durable path is the
+`outbox` table plus `FOR UPDATE SKIP LOCKED` leases, so a drill that killed a broker would be
+killing a component this build does not contain. The lease is also proven to be the fencing token
+rather than decoration: when the killed worker comes back and tries to write its verdict,
+`record_outcome` returns `None` instead of overwriting the new owner's row.
+
+**Three defects in the script itself, found by running it.** The first full run died tearing down
+its temporary directory with `WinError 32`, because the parent's pooled SQLite connection still held
+the database file — fixed by returning the `Engine` from the setup helper, as `smoke_journey.py` and
+`smoke_escalation_alert.py` already do, and disposing it before the directory unwinds.
+`signal.SIGKILL` does not exist on Windows, so the type checker was right to refuse it; it is read
+with `getattr` and falls back to `os._exit`, with the equivalence stated where it matters. And the
+single `subprocess.run` call needed `# noqa: S603` with a reason — `argv` is the module's own table
+and never a shell string — which is the bar its three neighbours in `backend/tests/` already meet
+under `ruff`.
+
+**Limits.** The drill runs on SQLite, where SQLAlchemy omits `FOR UPDATE SKIP LOCKED`, so it says
+nothing about two workers claiming concurrently — that is the MySQL integration test's job, and
+`test_outbox_relay.py` says the same. It says nothing about a broker that accepts a message and then
+drops it, which no counter in this repository observes. It is one process against one table, not a
+cluster, so it proves the reclaim path and not the lock. And it does not run in CI: no job boots a
+relay and gives it seconds of wall clock to die in, so every figure above comes from running the
+script by hand — which is also why `P2-L` landed a slice and is still not signed.

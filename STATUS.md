@@ -2,9 +2,12 @@
 
 **GATE 3 is signed for ten of Phase 2's twelve milestones** — `P2-A` … `P2-J` at `22f82a3`.
 `P2-K` has since landed a slice (`8e7cceb`) and is **not signed**: its 605-user latency criterion is
-unmet, which is what the slice measured rather than a defect in it (`D10-174`). `P2-L` is not signed
-and has no slice, because it is specified nowhere but the range in `README.md`'s delivery table. See
-*D10-164*, and *D10-175* for the front-door correction this paragraph needed.
+unmet, which is what the slice measured rather than a defect in it (`D10-174`). `P2-L` has landed a
+slice too (`D10-176`) and is **not signed** either — its criterion is met *and* measured, and what
+it lacks is a gate rather than a result: no CI job boots a relay and gives it seconds of wall clock
+to die in. Every milestone in the range now has code, so the two unsigned signatures are two missing
+gates, not two absences. See *D10-164*, and *D10-175* for the front-door correction this paragraph
+needed.
 
 Last updated: Phase 1 (real foundation), GATE 2 signed 2026-11-04 — **F1
 committed (`f0e1eef`), F2 committed
@@ -10147,15 +10150,41 @@ its docstring has always said so.
 
 | Drift | README prose, README `GATE 3` row, this file's header — all "ten of twelve" |
 | Caught by | nothing: `test_readme.py` proves agreement, never truth |
-| Prose now | eleven of the twelve, `P2-K` listed, K's *result* stated rather than K's success |
-| Row now | K listed as landed; `unspecified` shrinks to `P2-L`; a segment names K's criterion |
+| Prose now | ~~eleven of the twelve~~ twelve since `D10-176`; both K and L listed |
+| Row now | K landed; ~~`unspecified` shrinks to `P2-L`~~ empty since `D10-176` |
 | `P2-K` not signed | 149.8 req/s, 839 failures, p95 8.3 s against a 0.5 s read target (`D10-174`) |
-| `P2-L` | still specified nowhere but the range; nothing can be built against it yet |
+| `P2-L` | ~~specified nowhere~~ a slice landed, drill green, not signed — `D10-176` |
 | Files | `README.md`, this file, `DECISIONS.md`, one docstring paragraph in `test_readme.py` |
 | Gate | `pytest backend/tests/test_readme.py -q` → 4 passed; no test logic changed |
 | Not closed | the drift class: a milestone can be credited as landed with no code under it |
 | Why not | telling "landed" from "credited" needs a machine-readable milestone map; none exists |
 | CI | run 46440117014 on `f229949` — ten jobs green, `file hygiene` included |
+
+### D10-176 — P2-L: the relay is killed mid-batch and nothing is lost
+
+**Measured, `D10-176`.** `backend/tests/smoke_outbox_relay_kill.py` seeds twenty-four events in one
+transaction, runs the real `OutboxRelay` in a child process, lets it publish seven, then kills that
+process with `SIGKILL` mid-batch. The claim holds: nothing is lost, the one duplicate is bounded and
+real, and de-duplicating on `event_id` makes the effect exactly once. The lease does the fencing — a
+reclaim attempted while it is live claims nothing, and the dead owner's late verdict is refused by
+`record_outcome`.
+
+**P2-L is not signed, and that is a missing gate rather than a missing result.** The drill is a
+script, so `pytest` never collects it, and no CI job boots a relay and gives it seconds of wall
+clock to die in. Every figure here comes from running it by hand.
+
+| Drill | `smoke_outbox_relay_kill.py` — real child process, `SIGKILL`, not `SIGTERM` |
+| Seeded | 24 events, one transaction |
+| Killed | after 7 publishes, exit 137 |
+| Left behind | 6 published, 1 unrecorded, 18 still leased to the dead worker |
+| Reclaim early | claims nothing — the crashed batch stays owned |
+| Reclaim after | lease 2 s configured, 3.5 s waited, then the batch is taken |
+| Result | 24 enqueued → 25 publishes → 24 effects |
+| Exactly-once | at the effect layer, by `event_id`; delivery is at-least-once |
+| Fencing | `record_outcome` returns `None` for the stale owner |
+| Lint | `ruff check` and `ruff format --check` clean; one reasoned `noqa: S603` |
+| Not run in CI | no job boots a relay for seconds of wall clock |
+| Not proven | concurrent claiming (SQLite), a broker that drops, more than one host |
 
 ## Non-negotiable reminders
 
