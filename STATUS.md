@@ -10188,6 +10188,38 @@ clock to die in. Every figure here comes from running it by hand.
 | CI | run 46490256070 on `a6e46a9` — ten jobs green; the drill itself runs in no pipeline |
 | CI (citation) | run 46491156456 on `05502d2` — ten jobs green; chain closed here by rule |
 
+### D10-177 — P2-K re-measured: the pool was not the lever and the cap was not the bound
+
+**Measured, `D10-177`.** `D10-174` named the cause of P2-K's miss as the pool per process, with
+MySQL "not the constraint". The profile was run again with connections as the only variable, and
+both halves of that sentence are now refuted by measurement. Run A, the committed six-worker
+configuration: **70.75 req/s, 861 failures (9.98%), p95 17 s**, 1,794 pool timeouts, 131 of 151
+connections. Run B, 280 connections against a 400 cap: **72.12 req/s, 602 failures (7.24%), p95
+16 s**, 354 pool timeouts, 290 of 400. A 133% larger connection supply cut pool timeouts 80% and
+moved throughput 1.9%. The pool selects which failure a saturated stack produces; it is not the
+lever. Run C at 100 users is the control — **0 failures, p95 660 ms, `check_results.py` exit 0**.
+
+**The harness was measuring zero, and said the wrong reason.** A hex stamp in the seeded address
+can contain a nine-digit run, `_find_phone` scored it 0.75, the field went to `pending_review`,
+`blocks_pipeline` reported one blocker, and the profile timed out before sending a request — while
+the timeout message blamed the worker's 900 s scan interval. Fixed in `loadtest/locustfile.py`.
+
+| Profile | `loadtest/locustfile.py` — 100 upload / 500 read / 5 agent, 605 users, 120 s |
+| Run A (6 workers, cap 151) | 8,631 req, 861 failed, 70.75 req/s, p95 17 s, 1,794 pool timeouts |
+| Run B (8 workers, cap 400) | 8,314 req, 602 failed, 72.12 req/s, p95 16 s, 354 pool timeouts |
+| Effect of +133% connections | pool timeouts −80%, throughput +1.9%, worse tails on 4 routes |
+| Run C (100 users, 60 s) | 2,064 req, **0 failed**, 35.77 req/s, p95 660 ms |
+| Gate | `check_results.py` — **exit 1** for A and B, **exit 0** for C |
+| Connections | A: 131/151 · B: 290/400 — the 303 ≤ 400 budget held and bought nothing |
+| MySQL itself | `Threads_running` 3, `Slow_queries` 0, CPU 6.5% — never the bottleneck |
+| Falsified | `D10-174`'s "the ceiling is the pool" and "MySQL is not the constraint" |
+| Harness fix | hex stamp digits → `g`–`p`; timeout message quotes the real blocker |
+| Unresolved | baseline does not reproduce — 149.78 req/s then, 70.75 req/s now, unexplained |
+| Failure detail | 602 failures = 354 pool tracebacks + 118 logged 500s; ≥236 unnamed drops |
+| Still needs | a deployment decision: pooler, raised cap, or declare the ceiling |
+| Not proven | several application hosts, a real broker, extraction throughput (smoke only) |
+| CI | not yet cited — this entry and its two code files are uncommitted |
+
 ## Non-negotiable reminders
 
 - No low-confidence field may reach the notification pipeline.

@@ -79,6 +79,20 @@ SEED_DOCUMENT = (
     "Email: {address}\n"
 )
 
+#: The seeded address's local part is made **letters-only** before it is used. A hex
+#: stamp can contain a nine-digit run — ``loadtest-3dd818393886@`` holds ``818393886``
+#: — and ``app.workers.extractors._find_phone`` reads any unlabelled nine-to-fifteen
+#: digit run as a *phone candidate* at 0.75. That is below the review threshold, so
+#: the row lands in ``pending_review``, which ``blocks_pipeline``: the seeded contract
+#: can never be decided on, ``_discover_eligible`` gives up, and the profile exits
+#: before sending a single request. Measured once, on this machine: contract 5053,
+#: ``phone`` 0.750 unlabelled, ``blocking: 1``, and 120 seconds of nothing but the
+#: seed's own polling of ``/contracts/5053/fields``. Mapping each digit to a distinct
+#: letter keeps the stamp unique while making it phone-shaped never.
+#: ``customer_ref`` keeps the raw hex, so cleanup still keys on the ``loadtest-``
+#: prefix and the two identifiers stay recognisably the same run.
+_STAMP_DIGITS_TO_LETTERS = str.maketrans("0123456789", "ghijklmnop")
+
 #: How long to wait for the extraction worker to turn that document into an
 #: auto-accepted field, and how often to look. Bounded because the worker's scan
 #: interval is a deployment setting: 900 s by default, 5 s under
@@ -318,6 +332,43 @@ def _decidable(host: str, headers: dict[str, str], contract_id: int) -> bool:
     return False
 
 
+def _describe_blocker(field: dict[str, Any]) -> str:
+    """One blocking field, from the fields route's own summary.
+
+    ``field_name`` and ``status`` say *what* is holding the pipeline, and the
+    confidence says whether the extractor was unsure (below the review threshold)
+    or sure and unaccepted (a human decision outstanding). ``review_reason`` is
+    included when present because it is the closest thing to a cause the route
+    will disclose — it never carries the value.
+    """
+    confidence = float(field["confidence"])
+    described = f"{field['field_name']} {confidence:.3f} {field['status']}"
+    reason = field.get("review_reason")
+    return f"{described} ({reason})" if reason else described
+
+
+def _why_not_decidable(fields: list[dict[str, Any]]) -> str:
+    """Name the blocker the fields route reported, instead of guessing at one.
+
+    The first version of this harness attributed every seed timeout to the
+    extractor's 900 s scan interval. That diagnosis was wrong the first time it
+    was ever read: extraction had finished within seconds, and the contract was
+    held by a ``pending_review`` phone candidate scored 0.75 out of the digits
+    inside the seeded address. A message that names the wrong setting is worse
+    than no message, so this reads the payload the poll loop already fetched.
+    """
+    blocking = [item for item in fields if item.get("blocks_pipeline")]
+    if not fields:
+        return (
+            "the route reports no extracted field at all, which is the one case that "
+            "is the extraction worker's fault: check that it is running, and how long "
+            "EXTRACTION_SCAN_POLL_INTERVAL_SECONDS is"
+        )
+    if not blocking:
+        return "every extracted field is accepted, so extraction is not the blocker"
+    return "blocking: " + "; ".join(_describe_blocker(item) for item in blocking)
+
+
 def _seed_contract(host: str, headers: dict[str, str]) -> int | None:
     """Ingest one document, wait for extraction, grant consent, return its id.
 
@@ -333,7 +384,7 @@ def _seed_contract(host: str, headers: dict[str, str]) -> int | None:
     """
     stamp = uuid.uuid4().hex[:12]
     start = date.today()
-    address = f"loadtest-{stamp}@example.invalid"
+    address = f"loadtest-{stamp.translate(_STAMP_DIGITS_TO_LETTERS)}@example.invalid"
     body = SEED_DOCUMENT.format(address=address).encode("utf-8")
     query = urlencode(
         {
@@ -359,27 +410,27 @@ def _seed_contract(host: str, headers: dict[str, str]) -> int | None:
     # setting (900 s by default, 5 s under ``loadtest/compose.scale.yml``), so a
     # fixed sleep would either be far too long or race a slow first scan.
     deadline = time.monotonic() + SEED_TIMEOUT_SECONDS
+    #: The last fields answer seen, kept so the timeout message can quote it
+    #: rather than assume what stopped the seed.
+    observed: list[dict[str, Any]] = []
     while time.monotonic() < deadline:
         fields = requests.get(
             f"{host}{CONTRACTS_PATH}/{contract_id}/fields", headers=headers, timeout=30
         )
         fields.raise_for_status()
         payload = fields.json()
+        observed = payload.get("fields", [])
         approved_email = any(
-            item["field_name"] == "email"
-            and item["status"] in {"approved", "auto_accepted"}
-            for item in payload.get("fields", [])
+            item["field_name"] == "email" and item["status"] in {"approved", "auto_accepted"}
+            for item in observed
         )
         if approved_email and payload.get("blocking", 0) == 0:
             break
         time.sleep(SEED_POLL_SECONDS)
     else:
         print(
-            f"seed: contract {contract_id} was not extracted within "
-            f"{SEED_TIMEOUT_SECONDS:.0f}s. The extraction worker is probably on its "
-            "default 900 s scan interval — run the stack with "
-            "``loadtest/compose.scale.yml``, or set "
-            "EXTRACTION_SCAN_POLL_INTERVAL_SECONDS to a small value."
+            f"seed: contract {contract_id} was not decidable within "
+            f"{SEED_TIMEOUT_SECONDS:.0f}s — {_why_not_decidable(observed)}"
         )
         return None
 
@@ -388,9 +439,7 @@ def _seed_contract(host: str, headers: dict[str, str]) -> int | None:
     # is an UPDATE on the same row, so ``version_id_col`` bumped it while this seed
     # was polling. Re-read the row and retry, rather than guessing the new value.
     for attempt in range(1, SEED_CONSENT_ATTEMPTS + 1):
-        current = requests.get(
-            f"{host}{CONTRACTS_PATH}/{contract_id}", headers=headers, timeout=30
-        )
+        current = requests.get(f"{host}{CONTRACTS_PATH}/{contract_id}", headers=headers, timeout=30)
         if current.status_code != 200:
             print(
                 f"seed: re-reading contract {contract_id} answered "
@@ -477,10 +526,11 @@ def _prepare(environment: Environment, **_kwargs: object) -> None:
         raise SystemExit(
             "no contract in this deployment can be decided on, and seeding one did "
             "not work either: every candidate is closed, unconsented, or awaiting "
-            "field review. The cause is printed above — most often the extraction "
-            "worker is on its default 900 s scan interval, so bring the stack up "
-            "with ``loadtest/compose.scale.yml``. Set LOAD_AGENT_CONTRACT_IDS to "
-            "skip both the probe and the seed."
+            "field review. The cause is printed above — read it rather than assuming "
+            "a slow extractor: only a seed that saw *no* field at all is waiting on "
+            "the extraction scan interval, and the fix for that is to bring the "
+            "stack up with ``loadtest/compose.scale.yml``. Set "
+            "LOAD_AGENT_CONTRACT_IDS to skip both the probe and the seed."
         )
     print(
         f"load profile: {UPLOAD_USERS} uploads, {READ_USERS} reads, {AGENT_USERS} agent — "

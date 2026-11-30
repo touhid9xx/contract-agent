@@ -41,40 +41,64 @@
 # pool, and every request that lost that race then held its thread for the pool's
 # default 30-second timeout.
 #
-# Connection budget, because MySQL allows 151 and this stack has to stay under it:
+# Connection budget. MySQL's stock cap is 151, and the six-worker run reached it:
+# `Max_used_connections` peaked at 131 of 151 while `QueuePool` timeouts were still
+# being raised, so the pool was not the only ceiling — the server's own limit was
+# next door. A larger pool under an unchanged cap would have traded `QueuePool
+# limit` 500s for MySQL 1040s, so this overlay raises both, and only for this run:
 #
-#     api            6 workers x (15 pool + 5 overflow) = 120
-#     extractor      4 replicas x ~1 held                =   4
+#     mysql      --max-connections=400
+#     api        8 workers x (25 pool + 10 overflow) = 280
+#     extractor  4 replicas x (4 pool + 0 overflow)  =  16
 #     relay, scheduler, planner, expiry, scanner,
-#     attention, pruner, migrate  x ~1 each              =   8
-#                                                          ---
-#                                                          132  <= 151
+#     attention, pruner  x ~1 held each              =   7
+#                                                       ---
+#                                                       303  <= 400
 #
-# Six workers, not four, because four was measured and was not enough. The first
-# acceptance run against four workers reached 89.5 requests/second and still failed
-# 12.5% of them: every failure was `QueuePool limit ... timed out, timeout 5.00`, so
-# the pool — 4 x 20 = 80 connections — was the binding constraint, not MySQL (its
-# `Max_used_connections` peaked at 91 of 151) and not the host (12 CPUs).
+# The extractor is the one *scaled* worker, so it is the one whose pool is capped:
+# four replicas at the shipped 15+5 could hold 80 connections for a serial loop that
+# needs one. The other worker services are single-threaded loops as well and keep the
+# shipped default; they hold one connection each, not twenty.
 #
-# The arithmetic that makes 80 too few: every route in this application is a sync
-# `def`, so each in-flight request occupies one anyio thread *and* one connection for
-# its whole service time. At the profile's offered rate (~605 users with 1-3 s of
-# think time is ~250-300 requests/second) and a measured service time of ~0.4 s, the
-# connections needed to avoid queueing is rate x service time, about 100-120. Eighty
-# is below that, so requests waited, the wait exceeded the five-second timeout, and a
-# wait became a 500. Raising the workers to six lifts the supply to 120 inside the
-# same MySQL cap, without a proxy, a second container or a new port.
+# Why 280 and not 120. Every route in this application is a sync `def`, so each
+# in-flight request occupies one anyio thread *and* one connection for its whole
+# service time. The profile's offered rate is ~250-300 requests/second (605 users at
+# 1-3 s think time), so the connections needed to avoid queueing is rate x service
+# time, and service time is not a constant — it grows with the table. Measured on
+# this host on 2026-11-30, against a database holding 4,057 contracts:
 #
-# The worker services get the last row honestly: they are single-threaded loops that
-# hold one connection each, which is why `Max_used_connections` on this deployment
-# reads 41 against a ceiling of 151 and not the 151 it would read if every process
-# filled its pool. The API is the process that actually fills one, so it is the only
-# one whose pool is cut.
+#     6 workers, 6 x 20 = 120 conns   88 req/s  9.0% failed   p95 21 s
+#
+# Every one of those failures was `QueuePool limit of size 15 overflow 5 reached`, so
+# supply was still the binding constraint and 120 was still short. Doubling the
+# workers' supply to 280 is the smallest change that clears the arithmetic with room
+# to spare, and it needs the raised MySQL cap to be legal at all.
+#
+# Four workers was measured before that and is why the worker count is a variable at
+# all: 4 x 20 = 80 connections reached 89.5 requests/second and failed 12.5% of them,
+# with `Max_used_connections` at 91 of 151. At the time that read as "the pool is the
+# constraint, not MySQL"; today's run shows that judgement was true of the supply and
+# not of the cap — a pool sized to the offered rate already reaches the stock cap.
 services:
   extractor:
     ports: !reset []
     environment:
       EXTRACTION_SCAN_POLL_INTERVAL_SECONDS: "5"
+      # Capped because this is the only worker that is scaled: four replicas at the
+      # shipped 15+5 could hold 80 connections for a loop that extracts one document
+      # at a time.
+      DB_POOL_SIZE: "4"
+      DB_MAX_OVERFLOW: "0"
+
+  # The one change this overlay makes outside the API, and the reason P2-K cannot be
+  # served by pool sizing alone: 400 connections is the ceiling everything above is
+  # counted against. `--character-set-server`/`--collation-server` are repeated here
+  # because Compose replaces a list `command` wholesale rather than merging it.
+  mysql:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --max-connections=400
 
   api:
     command:
@@ -85,10 +109,10 @@ services:
       - --port
       - "8000"
       - --workers
-      - "6"
+      - "8"
     environment:
-      DB_POOL_SIZE: "15"
-      DB_MAX_OVERFLOW: "5"
+      DB_POOL_SIZE: "25"
+      DB_MAX_OVERFLOW: "10"
       # Refuse at five seconds instead of stalling for thirty. See the comment on
       # `db_pool_timeout_seconds` in `backend/app/core/config.py`.
       DB_POOL_TIMEOUT_SECONDS: "5"

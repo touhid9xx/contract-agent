@@ -13380,3 +13380,64 @@ drops it, which no counter in this repository observes. It is one process agains
 cluster, so it proves the reclaim path and not the lock. And it does not run in CI: no job boots a
 relay and gives it seconds of wall clock to die in, so every figure above comes from running the
 script by hand — which is also why `P2-L` landed a slice and is still not signed.
+
+### D10-177 — P2-K re-measured: the pool was not the lever and the cap was not the bound
+
+**Measured, `D10-177`.** `D10-174` recorded `P2-K` as unmet and named the cause: "the ceiling is the
+connection pool per process", with MySQL "not the constraint" at 91 of 151. The profile was run
+again with one variable changed — connections per process and the server's cap, and nothing else —
+to find which half of that sentence was load-bearing. Both halves are now measured and both are
+wrong, in different ways. **Run A**, the committed six-worker configuration (6 × (15+5) = 120
+connections, cap 151): 8,631 requests, 861 failed (9.98%), 70.75 req/s, aggregate p95 17 s, 1,794
+`QueuePool` timeouts, `Max_used_connections` 131 of 151. **Run B**, the sized overlay (8 × (25+10) =
+280, cap 400): 8,314 requests, 602 failed (7.24%), 72.12 req/s, p95 16 s, 354 pool timeouts,
+`Max_used_connections` 290 of 400. Raising the supply of connections by 133% cut pool timeouts by
+80% and moved throughput by 1.9%, which is the measurement rather than a rounding artefact.
+
+**What run B refutes.** Two sentences in `D10-174` do not survive it. The pool is not the ceiling on
+throughput: it selects *which failure* a saturated stack produces, and run B traded 259 fewer
+failures for worse tails on four routes (agent decisions 18 s → 24 s, contracts list 15 s → 17 s,
+dashboard 14 s → 17 s, upload 25 s → 18 s). And "MySQL is not the constraint" was true of the
+91-of-151 observation and beside the point as a sizing argument: the 120-connection configuration
+reached 131 of the cap, so the stock cap *would* have bound any pool sized to the offered rate. The
+four-worker judgement from which the whole sizing argument descended was true of the *supply* and
+false of the *cap*. The pool is a knob; it is not the lever. **Run C**, the same profile at 100
+users for 60 s, is the control that makes the 605-user result a ceiling rather than a broken stack:
+2,064 requests, **0 failures**, p95 660 ms, `check_results.py` **exit 0** — every route inside
+target, upload the only one above 500 ms at 1,300 ms against its 3,000 ms target.
+
+**The harness defect mattered more than the numbers.** The first attempt at run A measured nothing
+at all: `Aggregated,0` in the CSV and two minutes of API log containing no request but the seed's
+own polling. `_seed_contract` built its address from a hex stamp, and a hex stamp can contain a
+nine-digit run — `loadtest-3dd818393886@example.invalid` holds `818393886`. `_find_phone` reads any
+unlabelled 9–15 digit run at 0.75, below the 0.8 review threshold, so the field landed in
+`pending_review`, `blocks_pipeline` reported `"blocking": 1`, and the profile exited through its
+seed-timeout path without sending a request. Worse, that timeout message blamed the worker's 900 s
+scan interval, which was never the cause. Both are fixed: digits in the seeded address are
+translated to `g`–`p`, and the timeout path now quotes the blocker it actually saw
+(`blocking: phone 0.750 pending_review (below_threshold)`). This is recorded because it is why the
+numbers above can be trusted at all — the earlier baseline came from a harness that would silently
+measure zero on some stamps and not others, and the two are indistinguishable from outside.
+
+**Limits.** The recorded baseline does not reproduce: the same profile on the same configuration
+gave 149.78 req/s when `D10-174` was written and 70.75 req/s now, a factor of two, and this entry
+does not explain it. It is not data volume — 2,440 load-test contracts in the tenant this time,
+fewer than before, which would if anything favour the faster figure. Whatever the difference is, it
+is the largest unexplained number in this file and it bounds every comparison here. Failure
+attribution is also incomplete: run B's 602 failures reconcile with 354 `QueuePool limit` tracebacks
+and only 118 access-log `500`s, so at least 236 are dropped connections under thread exhaustion that
+no log line names. And one 12-CPU host with `Threads_running` 3, `Slow_queries` 0 and MySQL CPU at
+6.5% says nothing about a deployment with several application hosts or a real broker behind it; it
+locates the bound at this machine's ability to carry 605 concurrent users, which is a capacity
+statement about one host and not a design verdict.
+
+**What gated it.** `check_results.py` exits `1` for runs A and B and `0` for run C — the gate
+`P2-K`'s criterion describes, and the reason that criterion stays **unmet**: the targets are not
+reached at 605 users on either configuration, and more connections did not make them reachable.
+Every setting above was read back from the running stack (`docker compose config`, then
+`@@max_connections` and the uvicorn command line inside the containers) rather than from the overlay
+file, because a Compose overlay that was written is not an overlay that was applied. `P2-K` remains
+the one phase criterion whose gap is a deployment decision — a pooler, a raised cap with several
+application hosts, or an honest statement that 605 concurrent users is more than this profile is
+sized for — and none of those is a code change, which is why this entry records a measurement and
+signs nothing.
