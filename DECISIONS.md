@@ -13288,6 +13288,18 @@ carries one, so a trailing segment that carries none is ignored instead of folde
 `pytest backend/tests/test_readme.py -q` → **4 passed**, which is the whole gate this change has:
 one docstring paragraph in that file moved with it, and no test logic changed.
 
+**What gated it.** CI run `46440117014` (run 170) on `f229949` — every job green, which for this
+slice proves two things and deliberately not a third. It proves `file hygiene` holds: that is the
+`pre-commit run --all-files` invocation whose markdown and whitespace hooks read the very lines this
+slice changed, and it is the job that failed locally on a Compose overlay in `D10-174`. It proves
+`pytest` still passes, one docstring paragraph later, the four tests in
+`backend/tests/test_readme.py`. It does **not** prove the amended claims are true: no CI job reads
+`README.md` for meaning, and the guard it does have compares the README's two statements with each
+other and with the range the table declares, which is exactly the check that stayed green while both
+copies were stale. A green run here says the tree is clean and the guard is still satisfied; the
+claims themselves rest on having been read against the git log by hand, which is why this entry
+exists at all.
+
 **Limits.** The drift class is still open, and this entry does not close it: a milestone can be
 credited as landed with nothing under it and every gate stays green, because no test knows what
 *landed* means in code. Building one would mean a machine-readable milestone map, which is a new

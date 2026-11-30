@@ -10155,6 +10155,7 @@ its docstring has always said so.
 | Gate | `pytest backend/tests/test_readme.py -q` → 4 passed; no test logic changed |
 | Not closed | the drift class: a milestone can be credited as landed with no code under it |
 | Why not | telling "landed" from "credited" needs a machine-readable milestone map; none exists |
+| CI | run 46440117014 on `f229949` — ten jobs green, `file hygiene` included |
 
 ## Non-negotiable reminders
 
