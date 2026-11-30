@@ -225,6 +225,19 @@ class Settings(BaseSettings):
     db_pool_size: int = Field(default=20, gt=0, le=200)
     db_max_overflow: int = Field(default=10, ge=0, le=200)
     db_pool_recycle_seconds: int = Field(default=1800, gt=0)
+    #: How long a request may wait for a pooled connection before the pool refuses
+    #: it. Not a tuning knob — a *failure mode* selector, and it was measured: with
+    #: no value set, SQLAlchemy's own default is 30 seconds, so a saturated pool held
+    #: the calling thread for half a minute before answering. Under 605 concurrent
+    #: users one API process (one uvicorn worker, 40 anyio threads, a 20+10 pool)
+    #: served 1.3 requests/second — the offered queue divided by the 30-second stall
+    #: — and reported it as 63-second latencies and 120 of 122 requests failed.
+    #: Five seconds keeps a pool that is genuinely out of connections from *also*
+    #: being a stall: the request is refused while the client is still waiting on it,
+    #: which is the difference between a queue that drains and one that buries.
+    #: Bounded below at 0 exclusive because a non-positive timeout means "wait for
+    #: ever", which is the defect this exists to remove.
+    db_pool_timeout_seconds: float = Field(default=5.0, gt=0, le=300)
     db_echo: bool = False
     redis_url: str = "redis://localhost:6379/0"
     kafka_bootstrap_servers: str = "localhost:9092"

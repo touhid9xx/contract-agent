@@ -10098,6 +10098,40 @@ re-run that converges — and the full suite is 1597 passed with 16 skipped.
 | Live run | exit `0`; `/me` `200` on the new address, `401` on the old |
 | Not proven | that the operator owns the mailbox — shape and uniqueness only |
 
+### D10-174 — 605 users measured: the targets are not met
+
+**Measured, `D10-174`.** The P2-K profile — 100 uploads, 500 reads over five routes, 5 agent
+decisions, 605 concurrent users — was run against this repository's own stack twice. Six uvicorn
+workers serve **149.8 req/s with 839 failures (4.7%)** and an aggregate p95 of 8.3 s; four serve
+89.5 req/s with 12.5% failures and 30 s. Targets are 0.5 s on the read routes and 3 s on upload, so
+`check_results.py` exits `1` and the latency criterion is recorded as **unmet**.
+
+**The ceiling is the connection pool per process, and finding it exposed a defect worth keeping.**
+The shipped image runs one `uvicorn` with no `--workers`, every route is a sync `def`, so a request
+holds a thread and a connection for its whole service time. `pool_timeout` had never been set, so
+SQLAlchemy's 30-second default turned a saturated pool into a 30-second stall instead of a refusal:
+the first attempt at that configuration managed 122 requests with 120 failures and a 63 s median.
+`db_pool_timeout_seconds` (5 s, bounded) is new and passed explicitly to `pool_timeout`. MySQL is
+not the constraint — `Max_used_connections` topped out at 91 of 151.
+
+**The extractor half passes.** Four replicas under the fixed-port overlay, 5 s scan interval, four
+documents claimed exactly once across two of the four replicas, summed counter deltas equal to
+documents ingested — asserted by the committed `loadtest/scale_smoke.py`.
+
+| Profile | `loadtest/locustfile.py` — 100 upload / 500 read / 5 agent, `fixed_count` |
+| Gate | `loadtest/check_results.py` — per-route p95 + zero failures; **exits 1** |
+| 6 workers | 17,850 req, 839 failed, 149.8 req/s, p95 8.3 s |
+| 4 workers | 10,295 req, 1,292 failed, 89.5 req/s, p95 30 s |
+| Worst route | `read: contracts list` p95 8.3 s vs 500 ms; upload 12 s vs 3 s |
+| Medians | 290–440 ms reads, 1.2 s upload — inside target; the queue is the tail |
+| Fix shipped | `db_pool_timeout_seconds` in `config.py`, `pool_timeout` in `db/session.py` |
+| Scale overlay | `--workers 6`, pool 15+5, timeout 5 → 120 + 4 + 8 = 132 ≤ 151 |
+| Extractor | 4 replicas, 4 documents, each claimed once, 2/4 replicas active |
+| Docs | `docs/load-test-results.md` — numbers, deviations, cleanup statements |
+| Gate change | `check-yaml` excludes `loadtest/compose.scale.yml` — `!reset` has no PyYAML loader |
+| Needs to pass | a pooler, higher `max_connections`, or several hosts behind a proxy |
+| Not proven | login (one shared token), extraction throughput (smoke only), >120 s, other hosts |
+
 ## Non-negotiable reminders
 
 - No low-confidence field may reach the notification pipeline.

@@ -25,6 +25,12 @@ data/
 # publish — the same reason `.env` is not here.
 ops/alertmanager.local/
 
+# Load-test output. Locust writes one CSV per run per suffix, and they are large, machine-
+# specific and re-generable; the numbers that matter are transcribed into
+# `docs/load-test-results.md`, which *is* tracked. Keeping the raw files out of the tree stops a
+# passing run from being overwritten by the next one in review.
+loadtest/results/
+
 # Tooling / OS
 .agent-cache/
 .DS_Store

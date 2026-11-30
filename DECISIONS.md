@@ -13174,3 +13174,70 @@ unproven in the same way the alert relay's does. The ledger deliberately records
 change itself is deployment state that a reader cannot audit from the tree — the row is in the
 database, not in the repository. And because the password is untouched by design, this does not help
 anybody who has lost theirs; that is the password-reset route's job.
+
+### D10-174 — 605 users were measured, and this stack does not serve them
+
+The requirement asks for 605 concurrent users — 100 uploading a contract, 500 reading the five
+reading screens, 5 asking the agent for a channel decision — against a scaled API and four extractor
+replicas. The harness exists, the run exists, and the answer is not the one asked for. At 605 users
+the stack serves **149.8 requests/second with 839 failures (4.7%) and an aggregate p95 of 8.3 s**,
+against targets of 0.5 s on the read routes and 3 s on upload. Every route misses; the gate exits
+`1`. `docs/load-test-results.md` carries the numbers, and the raw CSVs stay out of the tree
+(`loadtest/results/` is gitignored) because they are large, machine-specific and regenerable.
+
+**Two runs, one variable, so the finding is not a guess.** Four uvicorn workers gave 89.5 req/s,
+1,292 failures and a 30 s p95; six gave 149.8 req/s, 839 failures and 8.3 s. Adding 50% more
+connections bought **67% more throughput and a 2.7× drop in the tail**, and every failure in both
+runs is the same line: `QueuePool limit of size N overflow M reached, connection timed out, timeout
+5.00`. A limiting resource shows up that way — scale it and the numbers move.
+
+**The ceiling took a defect to find.** `Dockerfile.backend` runs one `uvicorn app.main:app` with no
+`--workers`, so the process has one pool (20 + 10 by default) and one anyio threadpool of 40; every
+business route is a sync `def` — only the two `/health` probes are async — so an in-flight request
+holds a thread *and* a connection for its whole service time. The first attempt against that
+shipped configuration produced **122 requests, 120 failures and a 63 s median — 1.3 req/s** —
+because `pool_timeout` had never been set and SQLAlchemy's 30-second default made a saturated
+pool *stall* a request instead of refusing it. Queue ÷ stall is exactly the throughput that run
+reported. So `db_pool_timeout_seconds` (`5.0`, `gt=0, le=300`) is new in `config.py` and passed
+explicitly as `pool_timeout` in `db/session.py`, so the default cannot come back silently; the
+anti-vacuity count in `test_limit_guards.py` moves 50 → 51.
+
+**What is not the ceiling, measured rather than assumed.** MySQL's `Max_used_connections` peaked at
+**91 of 151**, and the 12-CPU host reported no saturation. The pool is the only thing that filled.
+
+**The lever is workers, not replicas.** The API publishes a fixed host port too, so `--scale api=2`
+fails for the same reason `--scale extractor=4` fails on `9107`; both bind per process anyway, which
+makes a worker an honest substitute for a replica here and needs no proxy.
+`loadtest/compose.scale.yml` therefore sets `--workers 6` with `DB_POOL_SIZE=15`,
+`DB_MAX_OVERFLOW=5` and `DB_POOL_TIMEOUT_SECONDS=5`, and writes the budget down: 6 × 20 + 4
+extractor + 8 worker processes = **132 ≤ 151**. Six rather than eight is arithmetic, not caution —
+8 × 20 = 160 exceeds what MySQL will hand out.
+
+**The extractor half of the slice passes.** Four replicas, the overlay's 5 s scan interval in place
+of the shipped 900 s idle interval, four ingested documents each claimed exactly once; two of the
+four replicas did the work, which is `FOR UPDATE SKIP LOCKED` behaving correctly rather than a
+fault, and the summed per-process counter delta equalled the documents ingested — no duplicate, no
+loss. `loadtest/scale_smoke.py` asserts exactly that, and it is committed so the claim is checkable.
+
+**Limits.** P2-K's latency criterion is **unmet**, not met with a footnote: 605 users offer roughly
+250–300 req/s and this stack supplies ~150, so closing the gap needs more connections than one MySQL
+grants — a pooler, a raised `max_connections`, or several hosts behind a proxy. That is a deployment
+decision with its own measurement round, and this slice records the ceiling instead of tuning until
+the number looks agreeable. The profile shares **one** access token, so nothing here measures login
+throughput (Argon2id would dominate); nothing here measures extraction throughput, because the
+profile never uploads a document into the extraction queue; two minutes says nothing about pool
+recycling at 1800 s, token refresh under sustained load or slow memory growth; and these are one
+host's numbers. `loadtest/` is also outside the lint gate by the repository's existing scope — CI
+runs `ruff check backend` — so the harness is proven by running it, not by a linter.
+The overlay is also excluded from the `check-yaml` hygiene hook, and that one is structural
+rather than incidental: `!reset` is Compose's own tag, PyYAML has no constructor for it, and
+Compose merges sequences by appending, so there is no other way to *drop* the extractor's port.
+The exclusion is one file wide and the file is still parsed by the loader that consumes it —
+`docker compose config`, which is what produced the four-replica run above.
+The `-r 605` rate draws Locust's own warning about rates above 100; it spawned all 605, but
+real traffic does not arrive at once and this ramp is harsher than reality.
+Three further deviations are recorded in `docs/load-test-results.md`: the worker service is
+**`extractor`**, not `extraction-worker`; the fixed-port overlay is required for any `--scale`;
+and "5 agent calls per replica" was taken as 5 fixed agent users. And the drill P2-L inherits
+is not "kill Kafka" — there is no Kafka in `backend/app` (`event_transport=none`), the durable
+path is the transactional outbox, so the relay is what must be killed.

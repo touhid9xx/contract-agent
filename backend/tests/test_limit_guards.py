@@ -77,7 +77,7 @@ EXPECTED_LIMIT_ROUTES = 5
 
 #: How many numeric settings exist today, for the same anti-vacuity reason: the check is a loop over
 #: whatever the model declares, so it would pass silently against a model that declared nothing.
-EXPECTED_NUMERIC_SETTINGS = 50
+EXPECTED_NUMERIC_SETTINGS = 51
 
 #: How many functions hand a caller's count to SQL today — twenty of them, across six repository
 #: modules. Pinned so that a rename that quietly removes one from the scan is a failure rather than

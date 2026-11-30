@@ -15,6 +15,16 @@ repos:
     rev: v5.0.0
     hooks:
       - id: check-yaml
+        # `loadtest/compose.scale.yml` is Compose YAML, not plain YAML: it carries the
+        # `!reset` tag (Compose v2.24+) to *remove* the extractor's fixed metrics port,
+        # because Compose merges sequences by appending and offers no other way to drop
+        # one — and scaling a service that publishes a fixed host port is refused. PyYAML
+        # has no constructor for `!reset`, so the hook cannot read the file at all. The
+        # exclusion is scoped to that one file, and the file is still validated by the
+        # loader that actually consumes it: `docker compose config` parses it, and the
+        # command in its own header is the one that produced the four-replica run in
+        # `docs/load-test-results.md`. D10-174 records the trade.
+        exclude: ^loadtest/compose\.scale\.yml$
       - id: check-toml
       - id: check-json
         exclude: ^demo/fixtures/            # fixture shape is asserted by tests
